@@ -32,13 +32,15 @@ struct StackedBarView: View {
             case .oneWorking(_, let displayName, let model):
                 WorkingPulse(tint: workingTint)
                 VStack(alignment: .leading, spacing: -1) {
+                    // Only the pulse carries the provider colour; the text
+                    // stays in the menu bar's own colour so it keeps the
+                    // system's contrast in both appearances.
                     Text(displayName)
                         .font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(workingTint)
                     if let model {
                         Text(model)
                             .font(.system(size: 8, weight: .medium, design: .rounded))
-                            .foregroundStyle(workingTint.opacity(0.75))
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
@@ -49,7 +51,6 @@ struct StackedBarView: View {
                 WorkingPulse(tint: workingTint)
                 Text("\(count) agents")
                     .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(workingTint)
 
             case .idle:
                 // Sized to sit optically level with the system's own menu-bar

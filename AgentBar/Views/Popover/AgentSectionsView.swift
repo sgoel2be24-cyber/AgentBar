@@ -158,15 +158,20 @@ struct AgentSectionsView: View {
 struct RecentActivitySectionView: View {
     @ObservedObject var sessionStore: AgentSessionStore
 
-    /// Number of chats shown before the section is expanded.
+    /// Number of chats shown once the section is collapsed.
     static let collapsedLimit = 3
+
+    /// Recent chats are the reason the section exists, so the popover opens on
+    /// the full list. Clicking the header collapses it to the short subset,
+    /// which is the inverse of the usual disclosure default and deliberate.
+    static let startsExpanded = true
 
     /// Decided by ``PopoverContentPlan`` so the rule stays in one place.
     private let showsLeadingDivider: Bool
 
     private let fixedNow: Date?
     @State private var tickNow = Date()
-    @State private var isExpanded = false
+    @State private var isExpanded = RecentActivitySectionView.startsExpanded
 
     init(
         sessionStore: AgentSessionStore,

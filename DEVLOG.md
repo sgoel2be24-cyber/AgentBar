@@ -2,6 +2,13 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 104: Menu-bar tint limited to the pulse; recent chats open expanded
+- **Only the bullet is coloured**: Iteration 102 tinted the pulse, the provider name, and the model line. The text now returns to the menu bar's own colours (primary and secondary), so it keeps the system's contrast in both appearances and against every wallpaper; the provider identity is carried by the pulse dot alone. `manyWorking` likewise keeps a tinted pulse with untinted text.
+- **Recently active opens on the full list**: `RecentActivitySectionView.startsExpanded` is `true`, so the popover shows every recent chat and clicking the header collapses it to the three-chat subset. That is the inverse of the usual disclosure default, so it is a named constant with a test rather than a bare `@State` initialiser.
+- **Header wording already matched**: `accessibilityActionName(isExpanded:)` announces "Collapse recent chats" from the new default state, so VoiceOver describes the action the click will perform without further change.
+- **Tests added**: two cases pinning the expanded-by-default rule and the collapse-to-three behaviour, plus the header's default accessibility value and action name.
+- All 649 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 103: Buzz integration — which agents are actually running
 - **Reverse-engineered from the local install**: Buzz (Block's `xyz.block.buzz.app`) keeps its managed-agent registry at `~/Library/Application Support/xyz.block.buzz.app/agents/managed-agents.json`, with a sibling `agent-pids/` directory and per-agent `logs/`.
 - **The trap, and the whole point of the integration**: every one of the 30 configured agents was `is_active: true` while none was running. `is_active` means **enabled**, not working. `BuzzAgentMapper.isWorking` therefore requires a `runtime_pid` **and** a live process — pids are corroborated across the registry and `agent-pids/`, then filtered through `kill(pid, 0)`. A recorded pid whose process has died is a stale claim, not a working agent.

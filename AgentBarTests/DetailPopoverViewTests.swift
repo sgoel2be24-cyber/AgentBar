@@ -438,6 +438,48 @@ final class DetailPopoverViewTests: XCTestCase {
         XCTAssertEqual(RecentActivitySectionView.visibleCount(total: 0, isExpanded: false), 0)
     }
 
+    /// The popover opens on the full recent list; clicking the header is what
+    /// shortens it. This is the inverse of the usual disclosure default, so it
+    /// is pinned rather than left to whoever next edits the view.
+    func testRecentListStartsExpandedAndCollapsesToTheShortSubset() {
+        XCTAssertTrue(RecentActivitySectionView.startsExpanded)
+
+        let total = 24
+        XCTAssertEqual(
+            RecentActivitySectionView.visibleCount(
+                total: total,
+                isExpanded: RecentActivitySectionView.startsExpanded
+            ),
+            total,
+            "opening the popover should show every recent chat"
+        )
+        XCTAssertEqual(
+            RecentActivitySectionView.visibleCount(
+                total: total,
+                isExpanded: !RecentActivitySectionView.startsExpanded
+            ),
+            RecentActivitySectionView.collapsedLimit,
+            "clicking the header should shorten it to three"
+        )
+    }
+
+    /// The header must describe the action it will perform from its default
+    /// state, which is now "collapse" rather than "show all".
+    func testRecentHeaderDescribesCollapsingFromItsDefaultState() {
+        XCTAssertEqual(
+            RecentSectionHeader.accessibilityActionName(
+                isExpanded: RecentActivitySectionView.startsExpanded
+            ),
+            "Collapse recent chats"
+        )
+        XCTAssertEqual(
+            RecentSectionHeader.accessibilityValue(
+                isExpanded: RecentActivitySectionView.startsExpanded
+            ),
+            "Expanded"
+        )
+    }
+
     func testRecentHeaderIsOperableAndDescribesItsStateForVoiceOver() {
         XCTAssertEqual(
             RecentSectionHeader.accessibilityLabel(count: 7),
