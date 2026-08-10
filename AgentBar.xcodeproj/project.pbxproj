@@ -52,6 +52,9 @@
 		DA0000000000000000000955 /* CursorLocalSessionReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000955 /* CursorLocalSessionReaderTests.swift */; };
 		DA00000000000000000003CA /* PermissionMaintenancePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA00000000000000000003CA /* PermissionMaintenancePolicy.swift */; };
 		DA00000000000000000003CB /* PermissionAbandonmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA00000000000000000003CB /* PermissionAbandonmentTests.swift */; };
+		DA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */; };
+		DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */; };
+		DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000990 /* CodexWindowClassificationTests.swift */; };
 		D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* CodexAppServerMapper.swift */; };
 		D10000000000000000000006 /* CodexAppServerObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* CodexAppServerObserver.swift */; };
 		D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* CodexAppServerMapperTests.swift */; };
@@ -201,6 +204,9 @@
 		CA0000000000000000000955 /* CursorLocalSessionReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorLocalSessionReaderTests.swift; sourceTree = "<group>"; };
 		CA00000000000000000003CA /* PermissionMaintenancePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agents/PermissionMaintenancePolicy.swift; sourceTree = "<group>"; };
 		CA00000000000000000003CB /* PermissionAbandonmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionAbandonmentTests.swift; sourceTree = "<group>"; };
+		CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCredentialExpiryTests.swift; sourceTree = "<group>"; };
+		CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSessionStatusTests.swift; sourceTree = "<group>"; };
+		CA0000000000000000000990 /* CodexWindowClassificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexWindowClassificationTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* CodexAppServerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapper.swift; sourceTree = "<group>"; };
 		C10000000000000000000006 /* CodexAppServerObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerObserver.swift; sourceTree = "<group>"; };
 		C10000000000000000000007 /* CodexAppServerMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapperTests.swift; sourceTree = "<group>"; };
@@ -572,6 +578,9 @@
 		F46F14D7729B5E5B8B2C3422 /* AgentBarTests */ = {
 			isa = PBXGroup;
 			children = (
+				CA0000000000000000000990 /* CodexWindowClassificationTests.swift */,
+				CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */,
+				CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */,
 				CA00000000000000000003CB /* PermissionAbandonmentTests.swift */,
 				CA0000000000000000000955 /* CursorLocalSessionReaderTests.swift */,
 				CA00000000000000000003B7 /* CursorQuotaMapperTests.swift */,
@@ -757,6 +766,9 @@
 				3EE38AF1E8FFB7BF1329041C /* ClaudeUsageProviderTests.swift in Sources */,
 				FCE5028EE8EE278731C8DA7E /* CodexNotifyEventDetectorTests.swift in Sources */,
 				D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */,
+				DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */,
+				DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */,
+				DA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift in Sources */,
 				DA00000000000000000003CB /* PermissionAbandonmentTests.swift in Sources */,
 				DA0000000000000000000955 /* CursorLocalSessionReaderTests.swift in Sources */,
 				DA00000000000000000003B7 /* CursorQuotaMapperTests.swift in Sources */,

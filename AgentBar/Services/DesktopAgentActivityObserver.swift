@@ -142,7 +142,20 @@ actor DesktopAgentActivityScanner {
             let runtime = runtimes[entry.pid]
             accumulator.applyRuntime(runtime, observedAt: now)
             let processIsRunning = runtime != nil
-            if let session = accumulator.session(at: now, processIsRunning: processIsRunning) {
+            if var session = accumulator.session(at: now, processIsRunning: processIsRunning) {
+                // Claude Code's own reported status outranks the liveness
+                // inference: an interactive session parked at its prompt keeps
+                // its process alive but is not working.
+                let resolved = ClaudeSessionStatusPolicy.resolvedState(
+                    inferred: session.state,
+                    reported: entry.reportedStatus
+                )
+                session.currentActivity = ClaudeSessionStatusPolicy.resolvedActivity(
+                    inferredState: session.state,
+                    resolvedState: resolved,
+                    activity: session.currentActivity
+                )
+                session.state = resolved
                 events.append(Self.event(for: session))
                 emittedClaudeSessionIDs.insert(entry.sessionID)
             }
@@ -691,15 +704,70 @@ struct ClaudeSessionRegistryEntry: Decodable, Sendable {
     let sessionID: String
     let cwd: String
     private let startedAtMilliseconds: Double
+    /// Claude Code publishes its own status here (`idle` observed on 2.1.220
+    /// CLI sessions). It is authoritative and outranks anything AgentBar could
+    /// infer from process liveness. Absent on `claude-desktop` entries, which
+    /// is why a missing value must never be read as idle.
+    let status: String?
 
     enum CodingKeys: String, CodingKey {
-        case pid, cwd
+        case pid, cwd, status
         case sessionID = "sessionId"
         case startedAtMilliseconds = "startedAt"
     }
 
     var startedAt: Date {
         Date(timeIntervalSince1970: startedAtMilliseconds / 1_000)
+    }
+
+    var reportedStatus: ClaudeSessionStatus {
+        ClaudeSessionStatus(reported: status)
+    }
+}
+
+/// The status Claude Code reports for one of its own sessions.
+enum ClaudeSessionStatus: Hashable, Sendable {
+    /// The session exists and is doing nothing — sitting at its prompt.
+    case idle
+    /// No status was published, or one AgentBar does not recognise.
+    case unknown
+
+    init(reported: String?) {
+        switch reported?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "idle": self = .idle
+        default: self = .unknown
+        }
+    }
+}
+
+/// Reconciles AgentBar's inferred session state with the status Claude Code
+/// reports for itself.
+///
+/// An interactive `claude` session left open at its prompt keeps its process
+/// alive, so the liveness check in `session(at:processIsRunning:)` never demotes
+/// it and the card sat in **Working now** indefinitely. The registry entry says
+/// `status: "idle"` the whole time; this trusts that over the inference.
+enum ClaudeSessionStatusPolicy {
+    /// Only ever demotes self-driven progress. A session that needs a human, has
+    /// failed, or is already finished keeps the state it has — an idle status
+    /// must never be able to hide an approval prompt or an error.
+    static func resolvedState(
+        inferred: AgentState,
+        reported: ClaudeSessionStatus
+    ) -> AgentState {
+        guard reported == .idle, inferred.isWorking else { return inferred }
+        return .inactive
+    }
+
+    /// The activity line describes work in progress, so it goes when the work
+    /// does. Keeping "Session started" on an idle card is what made the stale
+    /// row look live.
+    static func resolvedActivity(
+        inferredState: AgentState,
+        resolvedState: AgentState,
+        activity: String?
+    ) -> String? {
+        resolvedState == inferredState ? activity : nil
     }
 }
 

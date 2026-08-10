@@ -6,8 +6,56 @@ struct ClaudeOAuthCredentials: Decodable, Sendable {
     let claudeAiOauth: ClaudeOAuthToken
 }
 
+/// Whether Claude Code's stored sign-in can still authenticate a usage request.
+enum ClaudeCredentialState: String, Hashable, Sendable, CaseIterable {
+    case valid
+    case expired
+    case missing
+
+    /// Shown in the footer. It names the fix, because the fix is not in
+    /// AgentBar: the Claude Code CLI owns this credential and refreshes it.
+    ///
+    /// It says "the `claude` CLI" rather than "Claude Code" deliberately.
+    /// Verified on 2026-08-11: the Claude desktop app bundles its own
+    /// `claude-code` build, and running it does **not** refresh the
+    /// `Claude Code-credentials` Keychain item — only the standalone CLI does.
+    /// Telling a desktop-app user to "run Claude Code" would send them to
+    /// something that cannot fix it.
+    var statusMessage: String? {
+        switch self {
+        case .valid: nil
+        case .expired: "Claude sign-in expired — run `claude` in a terminal to refresh"
+        case .missing: "Claude Code sign-in not found"
+        }
+    }
+
+    var canAuthenticate: Bool { self == .valid }
+}
+
 struct ClaudeOAuthToken: Decodable, Sendable {
     let accessToken: String
+    /// Epoch milliseconds. Claude Code writes it alongside the token; AgentBar
+    /// reads it so it can tell "signed out" from "signed in but stale".
+    let expiresAt: Double?
+
+    init(accessToken: String, expiresAt: Double? = nil) {
+        self.accessToken = accessToken
+        self.expiresAt = expiresAt
+    }
+
+    var expiryDate: Date? {
+        guard let expiresAt, expiresAt > 0 else { return nil }
+        return Date(timeIntervalSince1970: expiresAt / 1_000)
+    }
+
+    /// A token within this window of expiry is treated as already expired: the
+    /// round trip would very likely land after it lapses.
+    static let expiryGracePeriod: TimeInterval = 30
+
+    func isExpired(at now: Date) -> Bool {
+        guard let expiryDate else { return false }
+        return now.addingTimeInterval(Self.expiryGracePeriod) >= expiryDate
+    }
 }
 
 struct ClaudeUsageResponse: Decodable, Sendable {
@@ -69,6 +117,7 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
 
     private let session: URLSession
     private let credentialProvider: @Sendable () -> String?
+    private let credentialState: @Sendable () -> ClaudeCredentialState
     private let defaults: UserDefaults
 
     static let usageURL = URL(string: "https://api.anthropic.com/api/oauth/usage")!
@@ -77,7 +126,7 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
     private static let tokenCacheLock = NSLock()
     private static let defaultCacheTTL: TimeInterval = 60
     private static let securityCLITimeout: TimeInterval = 2
-    nonisolated(unsafe) private static var cachedToken: String?
+    nonisolated(unsafe) private static var cachedCredential: ClaudeOAuthToken?
     nonisolated(unsafe) private static var tokenLastLookupAt: Date?
     typealias SecurityCLIProcessRuntime = CLIProcessRuntime
     nonisolated(unsafe) static var securityCLIRunner: @Sendable (_ timeout: TimeInterval) -> String? = { timeout in
@@ -87,10 +136,21 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
     init(
         session: URLSession = .shared,
         credentialProvider: (@Sendable () -> String?)? = nil,
+        credentialStateProvider: (@Sendable () -> ClaudeCredentialState)? = nil,
         defaults: UserDefaults = .standard
     ) {
         self.session = session
         self.credentialProvider = credentialProvider ?? { Self.readKeychainTokenViaCLI() }
+        // Only the real Keychain path can report an expiry. A caller that
+        // supplies its own token is stating the credential is usable, so the
+        // expiry short-circuit must not apply to it.
+        if let credentialStateProvider {
+            self.credentialState = credentialStateProvider
+        } else if credentialProvider == nil {
+            self.credentialState = { Self.credentialExpiry() }
+        } else {
+            self.credentialState = { ClaudeCredentialState.valid }
+        }
         self.defaults = defaults
     }
 
@@ -100,6 +160,15 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
 
     func fetchUsage() async throws -> UsageData {
         guard let token = credentialProvider() else {
+            return try cachedOrThrow(APIError.unauthorized)
+        }
+
+        // An expired token cannot succeed, and retrying it every refresh gets
+        // the endpoint to rate-limit the account (observed: one 401 followed by
+        // sustained 429s). Failing fast here keeps the cached values visible,
+        // keeps the reason honest, and stops AgentBar hammering the API with a
+        // credential it already knows is dead.
+        if credentialState().canAuthenticate == false {
             return try cachedOrThrow(APIError.unauthorized)
         }
 
@@ -264,36 +333,63 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
     /// per-app Keychain ACL prompts. The result is cached with a TTL matching
     /// the app's refresh interval.
     static func readKeychainTokenViaCLI(now: Date = Date(), cacheTTL: TimeInterval? = nil) -> String? {
+        readKeychainCredentialViaCLI(now: now, cacheTTL: cacheTTL)?.accessToken
+    }
+
+    /// The whole credential, cached under the same TTL as the token so reading
+    /// the expiry costs no extra Keychain access.
+    static func readKeychainCredentialViaCLI(
+        now: Date = Date(),
+        cacheTTL: TimeInterval? = nil
+    ) -> ClaudeOAuthToken? {
         let effectiveTTL = max(0, cacheTTL ?? cacheTTLFromRefreshInterval())
         tokenCacheLock.lock()
         defer { tokenCacheLock.unlock() }
 
         if let lastLookup = tokenLastLookupAt,
            now.timeIntervalSince(lastLookup) < effectiveTTL {
-            return cachedToken
+            return cachedCredential
         }
 
         let rawJSON = securityCLIRunner(securityCLITimeout)
-        let token = rawJSON.flatMap { parseAccessToken(from: $0) }
-        cachedToken = token
+        let credential = rawJSON.flatMap { parseCredentials(from: $0) }
+        cachedCredential = credential
         tokenLastLookupAt = now
-        return token
+        return credential
     }
 
     static func resetTokenCache() {
         tokenCacheLock.lock()
-        cachedToken = nil
+        cachedCredential = nil
         tokenLastLookupAt = nil
         tokenCacheLock.unlock()
     }
 
     /// Parses the OAuth access token from the raw JSON credential blob.
     static func parseAccessToken(from jsonString: String) -> String? {
+        parseCredentials(from: jsonString)?.accessToken
+    }
+
+    /// Full credential, so the caller can see the expiry as well as the token.
+    static func parseCredentials(from jsonString: String) -> ClaudeOAuthToken? {
         guard let data = jsonString.data(using: .utf8),
               let creds = try? JSONDecoder().decode(ClaudeOAuthCredentials.self, from: data) else {
             return nil
         }
-        return creds.claudeAiOauth.accessToken
+        return creds.claudeAiOauth
+    }
+
+    /// Whether the stored credential can still authenticate a request.
+    ///
+    /// AgentBar only ever *reads* Claude Code's credential; it never refreshes
+    /// or rewrites it. Claude Code owns that token — it rotates the refresh
+    /// token on use, so refreshing from here would risk invalidating the copy
+    /// Claude Code holds and signing the user out of their own CLI. Running
+    /// Claude Code refreshes the token, and AgentBar picks the new one up
+    /// within its token-cache TTL.
+    static func credentialExpiry(at now: Date = Date()) -> ClaudeCredentialState {
+        guard let credential = readKeychainCredentialViaCLI(now: now) else { return .missing }
+        return credential.isExpired(at: now) ? .expired : .valid
     }
 
     private static func cacheTTLFromRefreshInterval() -> TimeInterval {

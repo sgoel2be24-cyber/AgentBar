@@ -68,11 +68,41 @@ final class UsageViewModelTests: XCTestCase {
             result: .success(UsageData.mock(service: .claude))
         )
 
+        // The footer note is read from the real Keychain by default, so this
+        // test would otherwise pass or fail depending on whether the machine's
+        // Claude sign-in happens to be current.
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { nil }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
         let vm = UsageViewModel(providers: [provider])
         vm.lastError = "previous error"
         await vm.fetchAllUsage()
 
         XCTAssertNil(vm.lastError)
+    }
+
+    /// A healthy fetch still surfaces a stale Claude sign-in, because the
+    /// numbers on screen are frozen even though every provider "succeeded".
+    func testSuccessfulResultsStillReportAStaleCredential() async {
+        let provider = MockUsageProvider(
+            serviceType: .claude,
+            result: .success(UsageData.mock(service: .claude))
+        )
+
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = {
+            ClaudeCredentialState.expired.statusMessage
+        }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
+        let vm = UsageViewModel(providers: [provider])
+        await vm.fetchAllUsage()
+
+        XCTAssertEqual(
+            vm.lastError,
+            "Claude sign-in expired — run `claude` in a terminal to refresh"
+        )
     }
 
     func testServiceOrderIsMaintained() async {

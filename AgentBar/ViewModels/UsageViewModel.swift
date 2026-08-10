@@ -127,13 +127,26 @@ final class UsageViewModel: ObservableObject {
         } else if successfulResults.isEmpty {
             lastError = "Usage could not be refreshed"
         } else {
-            lastError = nil
+            // A provider can be individually stuck while the others refresh
+            // fine. An expired Claude sign-in is the common case, and it is
+            // worth naming: the fix is to run Claude Code, not to wait.
+            lastError = Self.credentialStatusMessage()
         }
 
         guard !successfulResults.isEmpty else { return outcomes }
         await historyStore.record(samples: successfulResults, recordedAt: Date())
         NotificationCenter.default.post(name: .usageHistoryChanged, object: nil)
         return outcomes
+    }
+
+    /// A non-blocking note about a credential that has gone stale, or `nil`
+    /// when nothing needs saying. Injectable so tests never touch the Keychain.
+    nonisolated(unsafe) static var credentialStatusProvider: @Sendable () -> String? = {
+        ClaudeUsageProvider.credentialExpiry().statusMessage
+    }
+
+    static func credentialStatusMessage() -> String? {
+        credentialStatusProvider()
     }
 
     private static func sortIndex(for service: ServiceType) -> Int {

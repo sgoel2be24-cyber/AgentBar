@@ -46,6 +46,60 @@ struct CodexRateWindow: Decodable, Sendable {
     let resets_at: Int?
 }
 
+/// Which limit window a Codex rate-limit entry actually describes.
+///
+/// `primary` is **not** a synonym for "5h". Codex reports the window length
+/// explicitly, and on 2026-08-11 the live journal carried
+/// `primary: {used_percent: 99.0, window_minutes: 10080}` with `secondary: null`
+/// — a 7-day window in the primary slot. Reading positions instead of lengths
+/// filed that weekly figure under five-hour usage, so the 5h row showed the
+/// week's consumption and the 7d row showed nothing.
+///
+/// This mirrors what `CodexAppServerMapper`/`QuotaWindow.durationLabel` already
+/// do for the App Server path; only the legacy journal provider was still
+/// guessing from position.
+enum CodexWindowKind: Hashable, Sendable {
+    case fiveHour
+    case weekly
+
+    /// A day or more is the weekly bucket, matching `QuotaWindow.durationLabel`.
+    static let weeklyThresholdMinutes = 1_440
+
+    /// Classifies by reported length, falling back to the slot only when Codex
+    /// reported no length at all (older journals).
+    static func classify(
+        windowMinutes: Int?,
+        fallback: CodexWindowKind
+    ) -> CodexWindowKind {
+        guard let windowMinutes, windowMinutes > 0 else { return fallback }
+        return windowMinutes >= weeklyThresholdMinutes ? .weekly : .fiveHour
+    }
+}
+
+extension CodexRateLimits {
+    /// The windows in this entry, each paired with the bucket it belongs to.
+    var classifiedWindows: [(kind: CodexWindowKind, window: CodexRateWindow)] {
+        var result: [(CodexWindowKind, CodexRateWindow)] = []
+        if let primary {
+            result.append(
+                (CodexWindowKind.classify(
+                    windowMinutes: primary.window_minutes,
+                    fallback: .fiveHour
+                ), primary)
+            )
+        }
+        if let secondary {
+            result.append(
+                (CodexWindowKind.classify(
+                    windowMinutes: secondary.window_minutes,
+                    fallback: .weekly
+                ), secondary)
+            )
+        }
+        return result
+    }
+}
+
 // MARK: - Provider
 
 final class CodexUsageProvider: UsageProviderProtocol, @unchecked Sendable {
@@ -83,24 +137,28 @@ final class CodexUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         let weeklyMetric: UsageMetric
 
         if let rateLimits = latestRateLimits {
-            let (primaryUsed, primaryReset) = resolveAggregatedWindow(
-                windows: rateLimits.compactMap(\.primary),
+            // Bucket by the window length Codex reports, not by whether it
+            // arrived in the `primary` or `secondary` slot.
+            let classified = rateLimits.flatMap(\.classifiedWindows)
+
+            let (fiveHourUsed, fiveHourReset) = resolveAggregatedWindow(
+                windows: classified.filter { $0.kind == .fiveHour }.map(\.window),
                 tokenLimit: fiveHourTokenLimit,
                 now: now
             )
             fiveHourMetric = resolveMetric(
-                used: primaryUsed, total: fiveHourTokenLimit,
-                resetTime: primaryReset, cacheKey: "codexUsageCache.fiveHour", now: now
+                used: fiveHourUsed, total: fiveHourTokenLimit,
+                resetTime: fiveHourReset, cacheKey: "codexUsageCache.fiveHour", now: now
             )
 
-            let (secondaryUsed, secondaryReset) = resolveAggregatedWindow(
-                windows: rateLimits.compactMap(\.secondary),
+            let (weeklyUsed, weeklyReset) = resolveAggregatedWindow(
+                windows: classified.filter { $0.kind == .weekly }.map(\.window),
                 tokenLimit: weeklyTokenLimit,
                 now: now
             )
             weeklyMetric = resolveMetric(
-                used: secondaryUsed, total: weeklyTokenLimit,
-                resetTime: secondaryReset, cacheKey: "codexUsageCache.weekly", now: now
+                used: weeklyUsed, total: weeklyTokenLimit,
+                resetTime: weeklyReset, cacheKey: "codexUsageCache.weekly", now: now
             )
         } else {
             // Fallback: sum tokens from session files
