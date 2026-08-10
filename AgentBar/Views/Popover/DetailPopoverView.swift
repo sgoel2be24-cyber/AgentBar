@@ -130,6 +130,9 @@ struct DetailPopoverView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                // The popover is a fixed-size panel, so the scroller only ever
+                // drew a line down the edge of the content while scrolling.
+                .scrollIndicators(.hidden)
                 .frame(maxWidth: .infinity)
             }
 

@@ -55,6 +55,7 @@
 		DA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */; };
 		DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */; };
 		DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000990 /* CodexWindowClassificationTests.swift */; };
+		DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000995 /* StatusBarTintTests.swift */; };
 		D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* CodexAppServerMapper.swift */; };
 		D10000000000000000000006 /* CodexAppServerObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* CodexAppServerObserver.swift */; };
 		D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* CodexAppServerMapperTests.swift */; };
@@ -207,6 +208,7 @@
 		CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCredentialExpiryTests.swift; sourceTree = "<group>"; };
 		CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSessionStatusTests.swift; sourceTree = "<group>"; };
 		CA0000000000000000000990 /* CodexWindowClassificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexWindowClassificationTests.swift; sourceTree = "<group>"; };
+		CA0000000000000000000995 /* StatusBarTintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarTintTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* CodexAppServerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapper.swift; sourceTree = "<group>"; };
 		C10000000000000000000006 /* CodexAppServerObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerObserver.swift; sourceTree = "<group>"; };
 		C10000000000000000000007 /* CodexAppServerMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapperTests.swift; sourceTree = "<group>"; };
@@ -578,6 +580,7 @@
 		F46F14D7729B5E5B8B2C3422 /* AgentBarTests */ = {
 			isa = PBXGroup;
 			children = (
+				CA0000000000000000000995 /* StatusBarTintTests.swift */,
 				CA0000000000000000000990 /* CodexWindowClassificationTests.swift */,
 				CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */,
 				CA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift */,
@@ -766,6 +769,7 @@
 				3EE38AF1E8FFB7BF1329041C /* ClaudeUsageProviderTests.swift in Sources */,
 				FCE5028EE8EE278731C8DA7E /* CodexNotifyEventDetectorTests.swift in Sources */,
 				D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */,
+				DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */,
 				DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */,
 				DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */,
 				DA0000000000000000000980 /* ClaudeCredentialExpiryTests.swift in Sources */,

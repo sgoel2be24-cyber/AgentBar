@@ -101,6 +101,22 @@ enum ProviderVisualIdentity {
         light: (0.204, 0.353, 0.545)
     )
 
+    /// Tint for the menu-bar item while exactly one agent is working.
+    ///
+    /// Reuses the popover card palette so the bar and the card that explains it
+    /// speak the same colour language. `nil` means "no single provider owns
+    /// this state" — several agents at once, or a provider with no identity —
+    /// and the caller falls back to the neutral accent.
+    static func statusItemTint(for provider: ProviderID?) -> Color? {
+        guard let provider else { return nil }
+        switch provider {
+        case .claude: return claudeOrange
+        case .codex: return codexSilver
+        case .cursor: return cursorSlate
+        default: return nil
+        }
+    }
+
     /// Solid tile colour behind the initials fallback.
     static func badgeBackground(for provider: ProviderID) -> Color {
         switch provider {

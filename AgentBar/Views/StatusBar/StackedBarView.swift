@@ -9,6 +9,13 @@ struct StackedBarView: View {
 
     private typealias Metrics = StatusBarDisplayPlanner.Metrics
 
+    /// One working agent takes that provider's colour so a glance says *which*
+    /// agent is running; several at once fall back to the neutral accent.
+    private var workingTint: Color {
+        ProviderVisualIdentity.statusItemTint(for: presentation.tintProvider)
+            ?? Color.accentColor
+    }
+
     var body: some View {
         HStack(spacing: Metrics.glyphTextSpacing) {
             switch presentation {
@@ -22,23 +29,27 @@ struct StackedBarView: View {
                     .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.orange)
 
-            case .oneWorking(let provider, let model):
-                WorkingPulse()
+            case .oneWorking(_, let displayName, let model):
+                WorkingPulse(tint: workingTint)
                 VStack(alignment: .leading, spacing: -1) {
-                    Text(provider)
+                    Text(displayName)
                         .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .foregroundStyle(workingTint)
                     if let model {
                         Text(model)
                             .font(.system(size: 8, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(workingTint.opacity(0.75))
                             .lineLimit(1)
                     }
                 }
 
             case .manyWorking(let count):
-                WorkingPulse()
+                // No single provider owns this state, so it stays neutral —
+                // which is also the signal that more than one agent is live.
+                WorkingPulse(tint: workingTint)
                 Text("\(count) agents")
                     .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(workingTint)
 
             case .idle:
                 // Sized to sit optically level with the system's own menu-bar
@@ -65,17 +76,18 @@ struct StackedBarView: View {
 }
 
 private struct WorkingPulse: View {
+    var tint: Color = .accentColor
     @State private var isExpanded = false
 
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.accentColor.opacity(0.30), lineWidth: 1)
+                .stroke(tint.opacity(0.30), lineWidth: 1)
                 .frame(width: 13, height: 13)
                 .scaleEffect(isExpanded ? 1.0 : 0.55)
                 .opacity(isExpanded ? 0 : 0.8)
             Circle()
-                .fill(Color.accentColor)
+                .fill(tint)
                 .frame(width: 6, height: 6)
         }
         .frame(width: StatusBarDisplayPlanner.Metrics.leadingGlyphWidth)

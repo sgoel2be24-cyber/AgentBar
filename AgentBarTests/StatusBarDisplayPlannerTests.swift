@@ -45,7 +45,7 @@ final class StatusBarDisplayPlannerTests: XCTestCase {
                 ],
                 attentionSessions: []
             ),
-            .oneWorking(provider: "Codex", model: "5.6 Sol")
+            .oneWorking(provider: .codex, displayName: "Codex", model: "5.6 Sol")
         )
     }
 
@@ -96,8 +96,8 @@ final class StatusBarDisplayPlannerTests: XCTestCase {
             .needsAttention(1),
             .needsAttention(12),
             .manyWorking(3),
-            .oneWorking(provider: "Codex", model: nil),
-            .oneWorking(provider: "Codex", model: "5.6 Sol")
+            .oneWorking(provider: .codex, displayName: "Codex", model: nil),
+            .oneWorking(provider: .codex, displayName: "Codex", model: "5.6 Sol")
         ]
 
         for presentation in busy {
@@ -126,9 +126,9 @@ final class StatusBarDisplayPlannerTests: XCTestCase {
 
     func testWidthGrowsOnlyWithTheTextThatIsActuallyDrawn() {
         let short = StatusBarDisplayPlanner.AgentPresentation
-            .oneWorking(provider: "Codex", model: nil).statusItemLength
+            .oneWorking(provider: .codex, displayName: "Codex", model: nil).statusItemLength
         let long = StatusBarDisplayPlanner.AgentPresentation
-            .oneWorking(provider: "Codex", model: "Sonnet 5").statusItemLength
+            .oneWorking(provider: .codex, displayName: "Codex", model: "Sonnet 5").statusItemLength
 
         XCTAssertGreaterThan(long, short)
         XCTAssertEqual(
@@ -144,7 +144,7 @@ final class StatusBarDisplayPlannerTests: XCTestCase {
             .idle,
             .needsAttention(999),
             .manyWorking(999),
-            .oneWorking(provider: "Codex", model: String(repeating: "M", count: 40))
+            .oneWorking(provider: .codex, displayName: "Codex", model: String(repeating: "M", count: 40))
         ]
 
         for state in states {
@@ -174,7 +174,7 @@ final class StatusBarDisplayPlannerTests: XCTestCase {
         )
         XCTAssertLessThan(
             StatusBarDisplayPlanner.AgentPresentation
-                .oneWorking(provider: "Codex", model: "5.6 Sol").statusItemLength,
+                .oneWorking(provider: .codex, displayName: "Codex", model: "5.6 Sol").statusItemLength,
             132
         )
     }

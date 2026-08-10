@@ -2,6 +2,15 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 102: Provider-coloured menu bar and no scroller line
+- **The bar now says *which* agent is running**: `AgentPresentation.oneWorking` carries the `ProviderID` alongside its label, and `ProviderVisualIdentity.statusItemTint(for:)` maps it to the same palette the popover cards use — Claude orange, Codex graphite-silver, Cursor slate. The pulse, provider name, and model line all take that tint, so a glance answers the question the old single accent colour could not.
+- **Several at once stays neutral**: `tintProvider` is `nil` for `manyWorking`, `needsAttention`, and `idle`, and the view falls back to `Color.accentColor`. No single provider owns that state, and the neutral colour is itself the signal that more than one agent is live.
+- **Unmapped providers stay neutral** rather than being handed an arbitrary colour; Gemini, Copilot, and Z.ai have no bundled identity and are asserted to return `nil`.
+- **Sizing untouched**: the item's width still derives from the text it draws, so carrying the provider identity changes no geometry.
+- **Scroller line removed**: the popover scroll view is a fixed-size panel, so the indicator only ever drew a line down the edge of the content while scrolling. `.scrollIndicators(.hidden)`.
+- **Tests added**: `StatusBarTintTests` (9), covering per-provider tinting, the neutral fallback for multi/attention/idle, that the three tinted providers are mutually distinct, that the bar's tint matches the popover card palette, and that the accessibility label and item width are unaffected.
+- All 623 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 101: Codex 5h row was showing the week's usage
 - **Root cause**: `CodexUsageProvider` bucketed `rate_limits.primary` as five-hour and `secondary` as weekly purely by slot. It decoded `window_minutes` and never read it. The live journal on 2026-08-11 carried `primary: {used_percent: 99.0, window_minutes: 10080}` with `secondary: null` — a 7-day window in the primary slot — so the week's consumption was stored as `codexUsageCache.fiveHour` (measured against the 1M five-hour allowance) and the 7d row received nothing.
 - **Classify by reported length**: new `CodexWindowKind.classify(windowMinutes:fallback:)` puts anything ≥ 1440 minutes in the weekly bucket, matching `QuotaWindow.durationLabel` and the App Server path in `CodexAppServerMapper`. Only the legacy journal provider was still inferring from position. `CodexRateLimits.classifiedWindows` pairs each present window with its bucket, so two windows of the same kind are both kept rather than one overwriting the other.

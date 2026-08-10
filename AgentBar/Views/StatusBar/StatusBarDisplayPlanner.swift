@@ -44,7 +44,9 @@ enum StatusBarDisplayPlanner {
 
     enum AgentPresentation: Equatable {
         case needsAttention(Int)
-        case oneWorking(provider: String, model: String?)
+        /// Carries the provider identity as well as its label, so the menu-bar
+        /// item can be tinted with that provider's colour.
+        case oneWorking(provider: ProviderID, displayName: String, model: String?)
         case manyWorking(Int)
         case idle
 
@@ -52,13 +54,24 @@ enum StatusBarDisplayPlanner {
             switch self {
             case .needsAttention(let count):
                 "\(count) agent sessions need attention"
-            case .oneWorking(let provider, let model):
-                [provider, model, "working"].compactMap { $0 }.joined(separator: ", ")
+            case .oneWorking(_, let displayName, let model):
+                [displayName, model, "working"].compactMap { $0 }.joined(separator: ", ")
             case .manyWorking(let count):
                 "\(count) agent sessions working"
             case .idle:
                 "AgentBar, no active agents"
             }
+        }
+
+        /// The provider whose colour the item should take, or `nil` when no
+        /// single provider owns the state.
+        ///
+        /// Exactly one working agent is tinted with that provider's identity so
+        /// a glance answers "which agent is running". Several at once has no
+        /// single owner, so it falls back to the neutral accent.
+        var tintProvider: ProviderID? {
+            guard case .oneWorking(let provider, _, _) = self else { return nil }
+            return provider
         }
 
         /// Width of the status item for this state. Idle is the tight square;
@@ -75,9 +88,9 @@ enum StatusBarDisplayPlanner {
                 return length(
                     forTextWidth: textWidth("\(count) agents", pointSize: 10)
                 )
-            case .oneWorking(let provider, let model):
+            case .oneWorking(_, let displayName, let model):
                 // Provider and model are stacked, so the wider of the two wins.
-                let providerWidth = textWidth(provider, pointSize: 9)
+                let providerWidth = textWidth(displayName, pointSize: 9)
                 let modelWidth = model.map { textWidth($0, pointSize: 8) } ?? 0
                 return length(forTextWidth: max(providerWidth, modelWidth))
             }
@@ -98,7 +111,8 @@ enum StatusBarDisplayPlanner {
             return workingSessions.isEmpty ? .idle : .manyWorking(workingSessions.count)
         }
         return .oneWorking(
-            provider: shortProviderName(session.provider),
+            provider: session.provider,
+            displayName: shortProviderName(session.provider),
             model: session.model.map { compactModelName($0.displayName) }
         )
     }
