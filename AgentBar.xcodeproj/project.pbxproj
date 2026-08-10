@@ -56,6 +56,11 @@
 		DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */; };
 		DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000990 /* CodexWindowClassificationTests.swift */; };
 		DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0000000000000000000995 /* StatusBarTintTests.swift */; };
+		DB00000000000000000003E9 /* BuzzAgentModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003E9 /* BuzzAgentModels.swift */; };
+		DB00000000000000000003EA /* BuzzAgentMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EA /* BuzzAgentMapper.swift */; };
+		DB00000000000000000003EB /* BuzzAgentReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EB /* BuzzAgentReader.swift */; };
+		DB00000000000000000003EC /* BuzzAgentObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EC /* BuzzAgentObserver.swift */; };
+		DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001010 /* BuzzAgentTests.swift */; };
 		D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* CodexAppServerMapper.swift */; };
 		D10000000000000000000006 /* CodexAppServerObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* CodexAppServerObserver.swift */; };
 		D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* CodexAppServerMapperTests.swift */; };
@@ -209,6 +214,11 @@
 		CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSessionStatusTests.swift; sourceTree = "<group>"; };
 		CA0000000000000000000990 /* CodexWindowClassificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexWindowClassificationTests.swift; sourceTree = "<group>"; };
 		CA0000000000000000000995 /* StatusBarTintTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarTintTests.swift; sourceTree = "<group>"; };
+		CB00000000000000000003E9 /* BuzzAgentModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentModels.swift; sourceTree = "<group>"; };
+		CB00000000000000000003EA /* BuzzAgentMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentMapper.swift; sourceTree = "<group>"; };
+		CB00000000000000000003EB /* BuzzAgentReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentReader.swift; sourceTree = "<group>"; };
+		CB00000000000000000003EC /* BuzzAgentObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentObserver.swift; sourceTree = "<group>"; };
+		CB0000000000000000001010 /* BuzzAgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* CodexAppServerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapper.swift; sourceTree = "<group>"; };
 		C10000000000000000000006 /* CodexAppServerObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerObserver.swift; sourceTree = "<group>"; };
 		C10000000000000000000007 /* CodexAppServerMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapperTests.swift; sourceTree = "<group>"; };
@@ -361,6 +371,7 @@
 				E20000000000000000000003 /* Claude */,
 				E10000000000000000000002 /* Codex */,
 				EA0000000000000000000001 /* Cursor */,
+				EB0000000000000000000001 /* Buzz */,
 			);
 			path = Integrations;
 			sourceTree = "<group>";
@@ -375,6 +386,16 @@
 				CA0000000000000000000389 /* CursorLocalSessionReader.swift */,
 			);
 			path = Cursor;
+			sourceTree = "<group>";
+		};
+		EB0000000000000000000001 /* Buzz */ = {
+			isa = PBXGroup;
+			children = (
+				CB00000000000000000003E9 /* BuzzAgentModels.swift */,
+				CB00000000000000000003EA /* BuzzAgentMapper.swift */,
+				CB00000000000000000003EB /* BuzzAgentReader.swift */,
+			);
+			path = Buzz;
 			sourceTree = "<group>";
 		};
 		E10000000000000000000002 /* Codex */ = {
@@ -436,6 +457,7 @@
 		289D3839D03747DF314BB2B9 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				CB00000000000000000003EC /* BuzzAgentObserver.swift */,
 				CA000000000000000000038A /* CursorDesktopActivityObserver.swift */,
 				E40000000000000000000001 /* DesktopAgentActivityObserver.swift */,
 				3E13364F71D89961DEF607D2 /* AgentNotifyEventDetectorProtocol.swift */,
@@ -580,6 +602,7 @@
 		F46F14D7729B5E5B8B2C3422 /* AgentBarTests */ = {
 			isa = PBXGroup;
 			children = (
+				CB0000000000000000001010 /* BuzzAgentTests.swift */,
 				CA0000000000000000000995 /* StatusBarTintTests.swift */,
 				CA0000000000000000000990 /* CodexWindowClassificationTests.swift */,
 				CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */,
@@ -769,6 +792,7 @@
 				3EE38AF1E8FFB7BF1329041C /* ClaudeUsageProviderTests.swift in Sources */,
 				FCE5028EE8EE278731C8DA7E /* CodexNotifyEventDetectorTests.swift in Sources */,
 				D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */,
+				DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */,
 				DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */,
 				DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */,
 				DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */,
@@ -847,6 +871,10 @@
 				8D605A7D5A16AE0686002B22 /* CodexNotifyEventDetector.swift in Sources */,
 				D10000000000000000000003 /* CodexAppServerClient.swift in Sources */,
 				D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */,
+				DB00000000000000000003E9 /* BuzzAgentModels.swift in Sources */,
+				DB00000000000000000003EA /* BuzzAgentMapper.swift in Sources */,
+				DB00000000000000000003EB /* BuzzAgentReader.swift in Sources */,
+				DB00000000000000000003EC /* BuzzAgentObserver.swift in Sources */,
 				DA00000000000000000003CA /* PermissionMaintenancePolicy.swift in Sources */,
 				DA0000000000000000000385 /* CursorAccountModels.swift in Sources */,
 				DA0000000000000000000386 /* CursorQuotaMapper.swift in Sources */,

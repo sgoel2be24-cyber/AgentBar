@@ -2,6 +2,18 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 103: Buzz integration — which agents are actually running
+- **Reverse-engineered from the local install**: Buzz (Block's `xyz.block.buzz.app`) keeps its managed-agent registry at `~/Library/Application Support/xyz.block.buzz.app/agents/managed-agents.json`, with a sibling `agent-pids/` directory and per-agent `logs/`.
+- **The trap, and the whole point of the integration**: every one of the 30 configured agents was `is_active: true` while none was running. `is_active` means **enabled**, not working. `BuzzAgentMapper.isWorking` therefore requires a `runtime_pid` **and** a live process — pids are corroborated across the registry and `agent-pids/`, then filtered through `kill(pid, 0)`. A recorded pid whose process has died is a stale claim, not a working agent.
+- **Never-run agents are dropped** rather than listed, so a machine with dozens of configured agents shows only the handful that have actually done something. Working agents sort above finished ones.
+- **Observed states, not inferred ones**: Buzz records `last_exit_code`, so a non-zero exit maps to `failed` and a clean one to `completed`. A live process outranks a stale exit code from a previous run.
+- **Harness passthrough**: Buzz runs agents on `codex`, `claude`, `cursor`, or its own `buzz-agent` runtime, mapped to the matching `HarnessID` so the card names what is really executing (`Buzz · Codex`). Fully-qualified model ids (`accounts/fireworks/models/kimi-k3`) are compacted to their trailing segment.
+- **Privacy boundary**: `managed-agents.json` also holds `system_prompt`, `auth_tag`, `pubkey`, and `agent_command`/`agent_args` spawn lines that routinely carry API keys. `BuzzAgentDefinition` declares only eleven allowlisted keys and `Decodable` discards the rest; a test asserts the allowlist is disjoint from that forbidden set and that a secret-laced entry decodes clean. The `logs/` directory holds full agent transcripts and is never opened.
+- **Buzz amber identity** added to the popover cards and the menu-bar tint, deliberately yellower than the Claude orange beside it. Settings gained a "Show Buzz agents" toggle that starts/stops the observer live. The usage Form's sections are now grouped, since an eleventh section exceeded SwiftUI's 10-child `ViewBuilder` limit.
+- **Known gap**: no Buzz agent was running during implementation, so the `working` path is unit-tested against the real registry shape but not yet field-verified.
+- **Tests added**: `BuzzAgentTests` (24), covering enabled-is-not-working, pid liveness, the 30-agents-one-running case, exit-code states, harness and model mapping, verbatim registry decoding, the privacy allowlist, and reader degradation on a missing or corrupt registry.
+- All 647 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 102: Provider-coloured menu bar and no scroller line
 - **The bar now says *which* agent is running**: `AgentPresentation.oneWorking` carries the `ProviderID` alongside its label, and `ProviderVisualIdentity.statusItemTint(for:)` maps it to the same palette the popover cards use — Claude orange, Codex graphite-silver, Cursor slate. The pulse, provider name, and model line all take that tint, so a glance answers the question the old single accent colour could not.
 - **Several at once stays neutral**: `tintProvider` is `nil` for `manyWorking`, `needsAttention`, and `idle`, and the view falls back to `Color.accentColor`. No single provider owns that state, and the neutral colour is itself the signal that more than one agent is live.

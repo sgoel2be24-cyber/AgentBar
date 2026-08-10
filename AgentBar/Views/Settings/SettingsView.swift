@@ -42,6 +42,7 @@ struct SettingsView: View {
     @AppStorage("cursorPlan") private var cursorPlan: String = CursorPlan.pro.rawValue
     @AppStorage("cursorMonthlyLimit") private var cursorMonthlyLimit: Double = 500
     @AppStorage(CursorObserverSettings.enabledKey) private var cursorSessionsEnabled = true
+    @AppStorage(BuzzObserverSettings.enabledKey) private var buzzAgentsEnabled = true
 
     @AppStorage("zaiEnabled") private var zaiEnabled = true
 
@@ -374,6 +375,25 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            // Grouped so the Form stays within SwiftUI's 10-child
+            // ViewBuilder limit as providers are added.
+            Group {
+            Section("Buzz") {
+                Toggle("Show Buzz agents", isOn: $buzzAgentsEnabled)
+                    .onChange(of: buzzAgentsEnabled) { _ in
+                        notifyLimitsChanged()
+                    }
+
+                Text("""
+                Shows the Buzz agents that are actually running, verified by \
+                process, rather than every agent you have configured. Reads \
+                Buzz's local agent registry only — never its logs, system \
+                prompts, or relay credentials.
+                """)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Z.ai Coding Plan") {
                 Toggle("Enabled", isOn: $zaiEnabled)
                     .onChange(of: zaiEnabled) { _ in
@@ -398,6 +418,7 @@ struct SettingsView: View {
                 Text("Plan and limits are auto-detected from Z.ai API")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
             }
 
             codexDesktopApprovalSection

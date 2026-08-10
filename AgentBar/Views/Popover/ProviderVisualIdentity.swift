@@ -12,6 +12,8 @@ enum ProviderCardIdentity: Hashable, Sendable {
     case claudeOrange
     /// Cursor: cool slate-blue.
     case cursorSlate
+    /// Buzz: warm amber, after its bee/hive identity.
+    case buzzAmber
     /// A provider without a bundled identity.
     case neutral
     /// The state itself is the message; ``AgentStateStyle`` owns the colour.
@@ -19,7 +21,7 @@ enum ProviderCardIdentity: Hashable, Sendable {
 
     var isProviderBranded: Bool {
         switch self {
-        case .codexSilver, .claudeOrange, .cursorSlate: true
+        case .codexSilver, .claudeOrange, .cursorSlate, .buzzAmber: true
         case .neutral, .attention: false
         }
     }
@@ -70,6 +72,7 @@ enum ProviderVisualIdentity {
         case .codex: return .codexSilver
         case .claude: return .claudeOrange
         case .cursor: return .cursorSlate
+        case .buzz: return .buzzAmber
         default: return .neutral
         }
     }
@@ -113,9 +116,18 @@ enum ProviderVisualIdentity {
         case .claude: return claudeOrange
         case .codex: return codexSilver
         case .cursor: return cursorSlate
+        case .buzz: return buzzAmber
         default: return nil
         }
     }
+
+    /// Buzz amber. Warm and clearly separated from the Claude orange beside it:
+    /// yellower and less red, so two live cards never read as the same provider.
+    static let buzzAmber = adaptiveColor(
+        name: "AgentBarBuzzAmber",
+        dark: (0.937, 0.769, 0.310),
+        light: (0.604, 0.451, 0.075)
+    )
 
     /// Solid tile colour behind the initials fallback.
     static func badgeBackground(for provider: ProviderID) -> Color {
@@ -123,6 +135,7 @@ enum ProviderVisualIdentity {
         case .codex: Color(red: 0.106, green: 0.114, blue: 0.129)
         case .claude: Color(red: 0.847, green: 0.467, blue: 0.337)
         case .cursor: Color(red: 0.204, green: 0.286, blue: 0.404)
+        case .buzz: Color(red: 0.451, green: 0.341, blue: 0.055)
         default: .gray
         }
     }
@@ -189,6 +202,13 @@ struct ProviderCardTheme: Equatable {
             return ProviderCardTheme(
                 identity: identity,
                 base: ProviderVisualIdentity.cursorSlate,
+                fillOpacity: 0.11,
+                borderOpacity: 0.32
+            )
+        case .buzzAmber:
+            return ProviderCardTheme(
+                identity: identity,
+                base: ProviderVisualIdentity.buzzAmber,
                 fillOpacity: 0.11,
                 borderOpacity: 0.32
             )

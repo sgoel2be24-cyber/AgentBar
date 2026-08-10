@@ -23,6 +23,7 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
     static let cursor = ProviderID("cursor")
     static let opencode = ProviderID("opencode")
     static let zai = ProviderID("zai")
+    static let buzz = ProviderID("buzz")
 
     private static let displayNames: [ProviderID: String] = [
         .codex: "Codex",
@@ -31,7 +32,8 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
         .copilot: "Copilot",
         .cursor: "Cursor",
         .opencode: "OpenCode",
-        .zai: "Z.ai"
+        .zai: "Z.ai",
+        .buzz: "Buzz"
     ]
 
     var displayName: String {
@@ -65,6 +67,8 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
     static let openCodeCLI = HarnessID("opencode-cli")
     /// Cursor's in-editor agent/chat composer.
     static let cursorComposer = HarnessID("cursor-composer")
+    /// One managed agent inside the Buzz desktop app.
+    static let buzzAgent = HarnessID("buzz-agent")
 
     private static let displayNames: [HarnessID: String] = [
         .codexCLI: "Codex",
@@ -74,7 +78,8 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
         .claudeCode: "Claude Code",
         .geminiCLI: "Gemini CLI",
         .openCodeCLI: "OpenCode",
-        .cursorComposer: "Cursor"
+        .cursorComposer: "Cursor",
+        .buzzAgent: "Buzz"
     ]
 
     var displayName: String {
@@ -108,6 +113,8 @@ struct IntegrationID: RawRepresentable, Hashable, Sendable, Codable {
     /// Cursor's local editor state store, read content-blind for session
     /// metadata only.
     static let cursorLocalSession = IntegrationID("cursor.local-session")
+    /// Buzz's local managed-agent registry and pid directory.
+    static let buzzLocalAgents = IntegrationID("buzz.local-agents")
 
     /// The pre-migration `UsageProviderProtocol` pipeline, projected into the new
     /// quota contracts by ``QuotaProjection``.

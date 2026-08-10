@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var cursorObserver = CursorDesktopActivityObserver(
         coordinator: agentCoordinator
     )
+    private lazy var buzzObserver = BuzzAgentObserver(coordinator: agentCoordinator)
     private lazy var codexHookController = CodexHookBridgeController(coordinator: agentCoordinator)
     private lazy var codexHookServer: CodexHookBridgeServer = {
         let controller = codexHookController
@@ -64,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if CursorObserverSettings.isEnabled() {
                 cursorObserver.start()
             }
+            if BuzzObserverSettings.isEnabled() {
+                buzzObserver.start()
+            }
             configureCodexObserverDefaultIfNeeded()
             observeIntegrationSettings()
             syncCodexObserverState()
@@ -105,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         codexObserver.stop()
         desktopActivityObserver.stop()
         cursorObserver.stop()
+        buzzObserver.stop()
         agentCoordinator.stopMaintenance()
         codexHookServer.stop()
         claudeHookServer.stop()
@@ -122,7 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             viewModel,
             codexObserver,
             desktopActivityObserver,
-            cursorObserver
+            cursorObserver,
+            buzzObserver
         ])
     }
 
@@ -142,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 self?.syncCodexObserverState()
                 self?.syncCursorObserverState()
+                self?.syncBuzzObserverState()
             }
         }
     }
@@ -161,6 +168,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cursorObserver.start()
         } else {
             cursorObserver.stop()
+        }
+    }
+
+    private func syncBuzzObserverState() {
+        if BuzzObserverSettings.isEnabled() {
+            buzzObserver.start()
+        } else {
+            buzzObserver.stop()
         }
     }
 
