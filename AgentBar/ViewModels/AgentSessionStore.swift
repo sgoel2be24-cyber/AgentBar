@@ -1,0 +1,39 @@
+import Foundation
+import Combine
+
+/// `@MainActor` projection of session state for the UI.
+///
+/// It derives ordering and attention summaries; it never parses provider payloads
+/// and never mutates state itself. The actor-owned reducer remains the only writer.
+@MainActor
+final class AgentSessionStore: ObservableObject {
+    @Published private(set) var attentionSessions: [AgentSession] = []
+    @Published private(set) var workingSessions: [AgentSession] = []
+    @Published private(set) var recentSessions: [AgentSession] = []
+    @Published private(set) var summary: AgentActivitySummary = .empty
+
+    init() {}
+
+    init(state: AgentBarState) {
+        apply(state)
+    }
+
+    convenience init(sessions: [AgentSession]) {
+        var state = AgentBarState()
+        for session in sessions {
+            state.sessions[session.id] = session
+        }
+        self.init(state: state)
+    }
+
+    func apply(_ state: AgentBarState) {
+        attentionSessions = state.attentionSessions
+        workingSessions = state.workingSessions
+        recentSessions = state.recentSessions
+        summary = state.summary
+    }
+
+    var isEmpty: Bool {
+        attentionSessions.isEmpty && workingSessions.isEmpty && recentSessions.isEmpty
+    }
+}

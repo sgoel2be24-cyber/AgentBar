@@ -1,0 +1,48 @@
+# Xcode
+# The .xcodeproj is tracked deliberately: xcodegen is not required to build this
+# checkout, and sources are registered directly in project.pbxproj.
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/
+# `build/` alone does not match the scratch build directories this project
+# accumulates (build-release/, build-claude/, …), which are ~1.2 GB.
+build/
+build-*/
+DerivedData/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+Packages/
+Package.resolved
+
+# macOS
+.DS_Store
+*.swp
+*~.nib
+
+# Misc
+*.orig
+.idea/
+
+# Local tooling config
+.claude/settings.local.json
+
+# Local build artifacts
+*.dmg
+*.profraw
+com.apple.DeveloperTools/

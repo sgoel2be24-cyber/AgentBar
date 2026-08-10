@@ -1,0 +1,262 @@
+# AgentBar Development Log
+
+> Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
+
+## Iteration 98: Permission cards no longer stick when an agent is stopped
+- **Root cause**: both hook controllers waited with `while !Task.isCancelled, now() < deadline` and then called `expireRequests(at: now())`. Stopping an agent mid-prompt kills the hook that was blocking on AgentBar, which cancels that task — so the loop exited *early* and the expiry call was a no-op, because the deadline was still in the future. `expireRequests` only ever touched requests past their deadline, and nothing else in the app called it, so the card stayed outstanding forever.
+- **Explicit abandonment**: `AgentStateReducer.abandonRequests(_:at:)` closes a request out regardless of remaining deadline, recording `.expired` with an `.abstain` resolution and the note "The agent stopped before a decision was made." It never overwrites an already-resolved request, so a decision that landed just before the disconnect still wins. Both controllers now check for a delivered decision *first* and only then treat cancellation as abandonment.
+- **Wall-clock safety net**: expiry previously ran only inside a live hook handler, so a handler that was killed outright (or an AgentBar restart) left nothing to notice the deadline. `AgentBarStateCoordinator.performMaintenance(at:)` now runs every 3s from `AppDelegate`: it abandons outstanding requests whose session has already finished, expires anything past its deadline, and prunes resolved requests older than 5 minutes — `pruneResolvedRequests` existed but had no production caller at all.
+- **Fail-safe direction**: `PermissionMaintenancePolicy.abandonableRequestIDs` only acts on a session AgentBar has explicitly observed as finished. A request whose session has not been seen yet is left to its deadline, because permission requests routinely arrive before the first session snapshot and abandoning one would race the agent. This composes with the existing staleness rules — Claude sessions go `.disconnected` as soon as the process is gone, Codex after 10 minutes of journal silence — so a stopped agent's card now clears immediately in the cancellation path and via the sweep otherwise.
+- **Cursor toggle polish**: "Show Cursor sessions" now starts/stops the observer live through `agentIntegrationSettingsChanged` instead of taking effect only at next launch.
+- **Tests added**: `PermissionAbandonmentTests` (14), including the exact failing condition (a pending request inside its deadline is not expired), that abandonment records abstention rather than consent, that resolved requests are never re-abandoned, that unknown sessions are left alone, and end-to-end coordinator cases proving the card leaves the outstanding queue.
+- All 582 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and relaunched.
+
+## Iteration 97: Cursor brought to provider parity — Start plan, exact limits, model + effort
+- **The Start plan was being shown as Pro**: Cursor reports this account's `membershipType` as `express`, which `CursorPlan` did not have, so it fell through to the `.pro` default and displayed someone else's plan *and* someone else's 500-request limit. Added `CursorPlan.start` ("Start plan") plus `fromMembershipType(_:)`, which maps the known memberships and returns `nil` for anything unknown rather than defaulting to Pro. An unrecognised membership is displayed verbatim.
+- **The shipped endpoint was dead**: `CursorUsageProvider` called `https://www.cursor.com/api/usage`. As of 2026-08-10 `www` 308-redirects to the apex host (dropping the cookie), and `/api/usage` itself returns only a stale `gpt-4` bucket with zeroed counters and `maxRequestUsage: null` — so the row read 0 requests and fell back to the hard-coded plan estimate. The provider now targets `https://cursor.com/api/usage-summary`, which reports the exact `used`/`limit` pair, the billing cycle, and the membership; the legacy endpoint is a fallback that refuses to overwrite a good cache with zeros.
+- **Exact, unbadged counts**: `CursorQuotaMapper` produces a `ProviderQuotaSnapshot` with `.exact` confidence and `QuotaAmount(provenance: .providerReported)`, so Cursor renders `593 / 2500` with no `est.` badge — the first provider in AgentBar to report both sides of the pair. An unlimited or unreported allowance yields a used count with no denominator instead of an invented one; no usable bucket yields `Unavailable` rather than a confident 0%.
+- **Cursor's percentage is not `used / limit`**: two live captures hours apart showed `13/2500` reported as `0.26%` and `593/2500` reported as `11.86%` — exactly half the ratio both times — while Cursor's own UI displays the reported figure ("12%"). `remaining` does equal `limit - used`, so the pair is coherent; the two figures simply measure against different denominators. AgentBar reports Cursor's percentage verbatim so the number matches what the user sees in Cursor, prints the exact pair beside it, derives neither from the other, and discloses the disagreement in the row tooltip via `percentMismatchDisclosure`.
+- **Model and effort, content-blind**: `CursorLocalSessionReader` reads `composerHeaders` and `composerData:` from the same `state.vscdb` the provider already opens (read-only, WAL-aware, 200 ms busy timeout, degrading to empty on any schema drift). `CursorComposerMetadata` declares only eight allowlisted keys, so `Decodable` structurally discards `text`, `richText`, `conversationMap`, `todos`, `codeBlockData`, and `context`; `generatingBubbleIds` is reduced to a count at the boundary. Sessions surface as `Cursor · Grok 4.5 · medium`, and the row label is built from the mode plus an id fragment — never Cursor's conversation title, which is derived from the user's first message.
+- **Fail-closed state machine**: `.working` requires a positive signal (`generatingBubbleCount > 0` or `isContinuationInProgress`); a blocking pending action outranks generation; the resting `none` status and any unrecognised status both fall to `.inactive`. No live generating composer was observable during implementation, so the working path is unit-tested rather than field-verified.
+- **Wiring**: `CursorDesktopActivityObserver` polls the store every 2s and refreshes the account quota every 120s, registered with `ManualRefreshCoordinator`; Cursor gained a slate `ProviderCardIdentity` distinct from the Codex graphite, with urgency still overriding it; Settings gained a "Show Cursor sessions" toggle and now states that the detected account plan overrides the picker.
+- **Xcode project**: no `xcodegen` on this machine, so the eleven new files were registered in `project.pbxproj` directly. The first attempt reused an object ID already held by `agentbar-claude-bridge`, which made the Resources phase try to copy the new group as a file.
+- **Tests added**: `CursorPlanMappingTests` (7), `CursorQuotaMapperTests` (17), `CursorSessionMapperTests` (14), `CursorPrivacyBoundaryTests` (6), `CursorLocalSessionReaderTests` (5, exercising the real store and skipping when Cursor is absent). `ProviderVisualIdentityTests` and `CursorUsageProviderTests` updated for the new identity and endpoint order.
+- All 568 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and the running app persisted `cursorPlan = Start plan`, `total = 2500`, `used = 593` from the live account.
+
+## Iteration 96: Independent verification of Iteration 95
+- **No source changes**: a fresh `claude-opus-5` session re-inspected the four Iteration 95 requirements against the working tree and found each one already implemented and coherent — `PopoverContentPlan.showsDividerAboveRecentlyActive` + `RecentActivitySectionView(showsLeadingDivider:)` for the single divider, `TokenUsageDisplay.estimated` / `UsageAmountSlotView` + `CodexTokenAllowance` for the badged token pairs, `StatusBarDisplayPlanner.Metrics` (24 pt square, 16 pt glyph, text-derived busy widths) for the menu-bar footprint, and `NSApp.activate()` + `EscapeDismissingHostingController` for Escape.
+- **Focused tests**: `DetailPopoverViewTests`, `TokenUsageAvailabilityTests`, `StatusBarDisplayPlannerTests`, `PopoverControllerTests`, `CodexAppServerMapperTests` — 104 executed, 0 failures.
+- **Full suite**: 519 executed, 1 intentional system-Keychain skip, 0 failures.
+- **Unsigned Release build**: `xcodebuild ... -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO` succeeded (ad-hoc linker signature) at `build-release-verified/Build/Products/Release/AgentBar.app`; the app was relaunched from that bundle and stays resident.
+- **Blocker recorded**: `screencapture` is denied Screen Recording consent for this agent process, so the menu-bar icon and popover could not be visually captured from here. Layout was verified through the planner/plan unit tests instead.
+- All 519 tests passing (1 intentional system Keychain skip)
+
+## Iteration 95: Divider placement, estimated token pairs, menu-bar footprint, real Escape fix
+- **One divider, in the right place**: new `PopoverContentPlan` decides section-divider placement from what actually renders. `UsageAndLimitsSection` no longer draws a leading `Divider()` — with no active-agent content it sat at the very top of the scroll view and separated nothing. `RecentActivitySectionView` now owns the single divider via `showsLeadingDivider`, shown only when activity or usage content is above it, so the layout is correct with and without active agents. `PopoverScrollContent` composes the three sections and observes the stores the decision depends on.
+- **Token pairs beside the percentage, never fabricated**: `TokenUsageDisplay` gained `.estimated(used:total:basis:)` alongside `.exact`. Codex reports `used_percent` only, so `CodexAppServerMapper` now attaches a `QuotaAmount` marked `.planEstimate`, derived from the account-reported plan (then the plan configured in Settings) through the new `CodexTokenAllowance`; `Custom`, or any window with no reported length, gets no amount at all. Every derived pair renders through `UsageAmountSlotView` beside a visible `est.` badge with a tooltip stating the basis, and `amountLabel`/`QuotaProjection.amountLabel` still refuse to print an unlabelled derived number. `TokenUsageDisplay.label` stays exact-only so a caller cannot leak an estimate.
+- **Honest, non-redundant value slot**: the new `UsageAmountSlot` covers every unit. Percent windows (Claude Code) previously printed their own percentage twice per row and now carry the compact `tokens n/a` disclosure instead; request windows (Cursor) keep their exact `0 / 500`; token windows print `est. 9.2M / 10.0M`. Reset countdowns, multi-window 5h/7d semantics, and the trailing percentages are untouched.
+- **Menu-bar footprint**: `StatusBarDisplayPlanner.Metrics` replaces the fixed 30/54/86/132 pt widths. Idle is a 24 pt square with a 16 pt glyph — optically level with the neighbouring system icons instead of a small mark inside an oversized invisible hit area — and busy states are computed from the text they actually draw (`length(forTextWidth:)`), capped at 128 pt and collapsing straight back to the square. `StatusBarController` seeds the item from the planner and re-renders after setup.
+- **Escape actually closes the real popover**: root cause was `LSUIElement`. AgentBar is an accessory app, so it was never the active application; its popover window could not become key, macOS kept routing Escape to the frontmost regular app, and the local `NSEvent` monitor never saw the key down. It only worked in tests because the XCTest host is already a foreground app. `show()` now calls `NSApp.activate()` before showing and `makeKey()` after, the content is hosted by `EscapeDismissingHostingController` which answers `cancelOperation(_:)`/`keyDown` from the responder chain, and `hide()` hands focus back unless an ordinary window such as Settings is visible. No global monitor and no new privacy permission. Activation is recorded rather than performed under XCTest so the suite never steals focus. `PopoverController.toggleAction` plus `popoverClosedExternally()` keep click-again closing instead of re-opening when the transient popover dismisses itself on the same mouse-down.
+- **Tests added**: divider placement and content detection, exact/estimated/unavailable token states and row slots, `CodexTokenAllowance` resolution, mapper plan-estimate provenance, deterministic status-item sizing, and integration-style popover tests covering activation, the responder-chain Escape path, monitor lifecycle on self-dismissal, and the status-item toggle.
+- All 519 tests passing (1 intentional system Keychain skip)
+
+## Iteration 94: Independent safety/truthfulness audit after exact Opus 5 handoff
+- **Exact builder provenance confirmed**: Claude's returned JSON identifies `claude-opus-5` as the sole canonical model, with no fallback and no permission denials.
+- **Approval press tightened**: `AXCodexDesktopApprovalDriver` now records the semantic control matched for each ephemeral handle and re-verifies that the same element is still the same `Allow once` or `Deny` control immediately before `AXPress`. A title mutation therefore fails closed instead of pressing a merely recognised but different action.
+- **Failed first usage refresh is truthful**: a provider that has never produced a value now gets an unavailable placeholder with no fresh timestamp. The row says `Unavailable`, the footer ignores unavailable timestamps, and an all-provider failure shows `Usage could not be refreshed` instead of a fresh-looking 0% bar.
+- **Verification**: the final project and all tests compile successfully; 136 focused approval/refresh/popover/provider/token/usage tests executed independently with 135 passing, one intentional system-Keychain skip, and zero failures. The exact Opus run completed the unrestricted full suite with 474 executed, 473 passing, one intentional skip, and zero failures. A final unsigned Release build succeeded at `/tmp/agentbar-opus-final-release/Build/Products/Release/AgentBar.app`.
+- **Unattended safety**: no Accessibility consent prompt, approval click, login flow, commit, push, or publication was performed. Live Accessibility setup and Allow Once/Deny validation remain a one-time awake-user step.
+
+## Iteration 93: Codex Desktop approvals, Escape, provider-identity cards, footer refresh
+- **Opt-in Accessibility approval bridge**: New `Integrations/Accessibility` module. `CodexApprovalResolver` is a pure, fail-closed matcher that only becomes actionable when one waiting `codexDesktop` session lines up with exactly one enabled `Allow once` + `Deny` pair in a single window of the verified `com.openai.codex` process. `AXCodexDesktopApprovalDriver` is the only code touching `AXIsProcessTrustedWithOptions`/`AXUIElement`; it reads `AXRole`/`AXTitle`/`AXEnabled` only, folds the title into `CodexApprovalControl` at the boundary, and never retains labels, prompts, commands, or tool text. Off by default behind `codexDesktopAccessibilityApprovalEnabled`; the prompt is only reachable from the new Settings section.
+- **Reconciliation stays provider-owned**: a successful `AXPress` sets `awaitingCodex`, never `applied`. The marker clears as soon as the journal moves the session out of `waitingPermission`, or after `deliveryTimeout` (20s).
+- **Escape closes the popover**: `PopoverController.keyAction(keyCode:modifiers:isShown:)` is a pure decision; the local `NSEvent` monitor is installed on `show` and removed on `hide`, so it cannot leak or duplicate. Status-item click/click-again is unchanged.
+- **Provider-identity working cards**: `ProviderVisualIdentity` / `ProviderCardTheme` replace the shared blue treatment with appearance-adaptive Codex graphite-silver and Claude orange. `AgentState` urgency always overrides provider identity via `.attention(state)`.
+- **Supplied provider logos**: `ProviderLogoCodex` / `ProviderLogoClaude` image sets (1x/2x) replace the `CX`/`CL` initials in `ProviderAvatarView`; initials remain only as an asset-load fallback, with a `"<Provider> logo"` accessibility label.
+- **Section order**: `DetailPopoverView.sectionOrder` is `activity → usageAndLimits → recentlyActive → footer`. `Recently active` moved out of `AgentSectionsView` into `RecentActivitySectionView` so it is composed exactly once.
+- **Recently active header is the control**: `Show all`/`Show less` removed; the header row toggles, keeps a chevron plus the chat count, and exposes header/button traits with a descriptive label, value, and hint. Expanded now shows every recent chat instead of capping at 12.
+- **Source-backed token counts only**: `QuotaAmount` gained `QuotaAmountProvenance` (unlabelled decodes fail closed to `planEstimate`). `TokenUsageAvailability` documents that Codex, Claude, Cursor, Gemini, Copilot, and Z.ai all report percentage/request windows and no token allowance, so the derived `used/total` pair is replaced by a `Token count unavailable` disclosure while the truthful percentage and multi-window (5h/7d) semantics stay intact.
+- **Manual refresh in the footer**: `ManualRefreshCoordinator` fans one click out to `UsageViewModel`, `CodexAppServerObserver`, and `DesktopAgentActivityObserver`, coalescing repeat clicks onto the in-flight run. `UsageViewModel.fetchAllUsage()` now keeps a failed provider's last known values and timestamp instead of writing a fresh zero row, so `updated … ago` only advances on real results and partial failures surface as a concise non-blocking status.
+- **Tests added**: `CodexDesktopApprovalBridgeTests` (32), `TokenUsageAvailabilityTests` (17), `ManualRefreshCoordinatorTests` (10), `ProviderVisualIdentityTests` (14), plus Escape lifecycle cases in `PopoverControllerTests` and section-order/recent-expansion cases in `DetailPopoverViewTests`.
+- All 473 tests passing (1 intentional system Keychain skip)
+
+## Iteration 92: Align notification delivery and custom sound playback
+- **Notification ordering refactor**: `AgentNotifyNotificationService` now posts `UNNotificationRequest` first, then plays custom sound. This reduces timing skew between Notification Center card creation and audible feedback.
+- **Custom sound preflight**: Added `NotifySoundManager.canPlay(for:service:)` so notification content can choose between custom path (`sound=nil`) and system default (`.default`) before posting.
+- **Playback failure hardening**: `NotifySoundManager.play()` / `playTest()` now verify `AVAudioPlayer.play()` success instead of assuming playback started; failed starts no longer report success.
+- **Fallback behavior**: When custom sound is selected but fails to start after notification delivery, service now plays a fallback alert tone to avoid silent notifications.
+- **Tests added**:
+  - `AgentNotifyNotificationServiceBehaviorTests.testPostPlaysCustomSoundAfterNotificationRequestAdded`
+  - `AgentNotifyNotificationServiceBehaviorTests.testPostTriggersFallbackSoundWhenCustomPlaybackFails`
+  - `NotifySoundManagerTests.testCanPlayReturnsTrueWhenCategoryHasExistingFile`
+  - `NotifySoundManagerTests.testCanPlayReturnsFalseWhenCategoryFilesAreMissing`
+  - `NotifySoundManagerTests.testPlayReturnsFalseWhenAudioFileCannotBeDecoded`
+- `./scripts/test.sh` 통과
+
+## Iteration 91: Archive old DEVLOG iterations
+- **DEVLOG split**: Moved iterations 1–69 (plus superseded 70–76) to `DEVLOG-archive.md`. DEVLOG.md reduced from 811 to ~190 lines, keeping only iterations 70–91 which reflect the current codebase state.
+- All 279 tests passing
+
+## Iteration 90: Cache usage metrics for Cursor, Copilot, Gemini
+- **Cursor/Copilot (`cachedOrThrow`)**: On API failure (network error, 401, etc.), returns last cached UsageMetric from UserDefaults if reset time hasn't passed. Previously, any API error immediately threw and ViewModel showed zero.
+- **Gemini (`resolveMetric`)**: When no log events found in current daily window, prefers cached non-zero value until daily reset passes. Same pattern as Codex (Iteration 89).
+- **Test isolation**: All three test suites now use per-test `UserDefaults(suiteName:)` to prevent cross-test cache pollution.
+- All 279 tests passing
+
+## Iteration 89: Cache Codex usage across idle sessions
+- **Idle-session cache**: `CodexUsageProvider` now caches last non-zero usage metrics in UserDefaults (`codexUsageCache.fiveHour`, `codexUsageCache.weekly`). When rate_limits window becomes stale (no active session), cached values are preserved until reset time passes — matching Claude provider's existing pattern (Iteration 35-36)
+- **resolveMetric()**: New method wraps window resolution with cache logic: save non-zero results, prefer cached over zero when cache reset time is still in the future
+- **Test isolation**: `CodexUsageProviderTests` now uses per-test `UserDefaults(suiteName:)` to prevent cross-test cache pollution
+- **New tests**: `testPrefersCachedUsageWhenWindowBecomesStale`, `testCacheExpiredWhenResetTimePasses`
+- All 279 tests passing
+
+## Iteration 88: Prevent multiple app instances
+- **Single-instance guard**: `AppDelegate.terminateIfAlreadyRunning()` checks `NSRunningApplication` for other processes with the same bundle ID and calls `NSApp.terminate(nil)` if found
+- **Test-safe**: Skips the check when `XCTestConfigurationFilePath` environment variable is present (test host shares bundle ID)
+- All 277 tests passing
+
+## Iteration 87: Add launch nudge to DMG background
+- **Two-step guide**: Updated DMG background from single "Drag to Applications" to numbered steps: "1. Drag AgentBar to Applications" + "2. Open AgentBar to get started"
+- **Script refactored**: Extracted `load_font()` and `draw_centered_text()` helpers; step 2 uses slightly smaller font and dimmer alpha for visual hierarchy
+- All 277 tests passing
+
+## Iteration 86: Styled DMG installer with create-dmg
+- **`scripts/generate-dmg-background.py`**: Python3+Pillow script generating 1200x800 Retina background with slate gradient, chevron arrow, and "Drag to Applications" hint text
+- **`docs/assets/dmg-background@2x.png`**: Pre-generated background image committed for reuse across releases
+- **`scripts/create-styled-dmg.sh`**: `create-dmg` wrapper with 600x400 window, app icon at (150,200), Applications drop link at (450,200), volume icon, and hidden `.app` extension
+- **`scripts/release.sh`**: Replaced bare `hdiutil create` with `create-styled-dmg.sh` call; added `create-dmg` prerequisite check
+- All 277 tests passing
+
+## Iteration 85: Post-v0.5 reliability refactor (history + keychain)
+- **UsageHistoryStore**: snapshot + append-log(`usage-history.events.jsonl`) 구조로 전환
+  - 기록 시 전체 snapshot rewrite 대신 log append
+  - load 시 log replay
+  - 이벤트 수/파일 크기 임계치 기반 compact(정렬 + snapshot 저장 + log 제거)
+  - day/secondary upsert를 index map 기반으로 최적화
+- **UsageHistoryDayRecord**: `secondarySampleCount` 필드 추가
+  - secondary 평균 계산 분모를 `sampleCount`에서 분리해 희석 오류 방지
+  - 구버전 데이터 디코딩 하위호환 유지
+- **UsageHistoryViewModel**: `refreshGeneration` + 취소 가능한 단일 `refreshTask` 도입
+  - 겹치는 refresh 요청에서 stale 결과 반영 차단
+  - secondary 히트맵의 sample count는 `secondarySampleCount` 사용
+- **KeychainManager**: load 결과를 `LoadOutcome(value, shouldCache)`로 분리
+  - transient Keychain 오류(`errSecInteractionNotAllowed` 등)는 캐시하지 않음
+  - 안정 상태(`errSecItemNotFound` 등)만 캐시
+- **테스트 추가**
+  - `UsageHistoryStoreTests`: secondary 평균 분모 분리 검증
+  - `UsageHistoryViewModelTests`: refresh overlap 시 최신 generation 우선 반영 검증
+  - `UsageViewModelTests`: Keychain in-process cache의 안정/일시 오류 캐시 정책 검증
+- `./scripts/test.sh` 통과
+
+## Iteration 84: Show plan name in zero-usage fallback
+- **UsageViewModel.storedPlanName(for:)**: Read plan name from UserDefaults for Claude/Codex/Cursor when fetchUsage() fails, so the plan label still appears next to the service name
+- All 273 tests passing
+
+## Iteration 83: Change Codex color from emerald to gray
+- **ServiceType darkColor/lightColor**: Codex changed from emerald-500/300 to gray-500/300 (`0.42, 0.45, 0.49` / `0.71, 0.73, 0.76`)
+- Test updated: `testCodexDarkColorIsGray500`
+- All 273 tests passing
+
+## Iteration 82: Hide non-5h/7d services from Secondary in History tab
+- **ServiceType.hasFiveHourSevenDayStructure**: Computed property checking `fiveHourLabel == "5h" && weeklyLabel == "7d"` — only Claude and Codex qualify; Z.ai (MCP) is excluded because MCP monthly is not comparable to 7d cycles
+- **UsageHistoryViewModel**: Filter services by `hasFiveHourSevenDayStructure` when `selectedWindow == .secondary`
+- **Test updated**: `testNon5h7dServiceIsExcludedFromSecondaryWindow` verifies Z.ai panel is absent in secondary view
+- All 273 tests passing
+
+## Iteration 81: Eliminate Keychain permission dialogs via permanent load cache
+- **KeychainManager load cache**: Added in-process `[String: CachedValue]` cache to `load(account:)` — first call hits Security framework, all subsequent calls return cached result with zero SecItemCopyMatching calls. Invalidated by `save()`/`delete()` only
+- **KeychainManager dataProtection skip**: When `errSecMissingEntitlement` is detected (ad-hoc signing), subsequent calls skip the dataProtection store query entirely
+- All 273 tests passing
+
+## Iteration 80: History readability update + daily trend line
+- Added per-service `Daily Usage Trend` line chart to the right side of the heatmap using stored daily peak usage values
+- Extended day history persistence to keep peak/average `used` values and corresponding unit metadata
+- Added top guide text in History tab clarifying tile semantics:
+  - Daily Heatmap: `1 tile = 1 day` (weekday ticks on the left)
+  - 7d Cycle Consistency: `1 tile = 1 reset cycle`
+- Updated cycle section title to explicitly include tile meaning
+- Updated plan document to include guide text requirement
+- Build and tests pass
+
+## Iteration 79: History tab refinement - all services view and ordering
+- Moved `History` tab to the rightmost position in Settings (`Usage` -> `Notifications` -> `History`)
+- Reworked `UsageHistoryViewModel` from single-service state to all-service panels
+  - added `UsageHistoryServicePanel`
+  - computes panel data for every available service in one refresh
+  - sorts panels by usage frequency (active days) descending
+  - tie-breakers: average daily peak, then stable service order
+- Updated `UsageHistoryTabView`
+  - removed service dropdown
+  - renders all services in one screen (service sections stacked vertically)
+  - keeps global window/range controls
+  - keeps per-service daily heatmap summary and conditional 7d cycle consistency block
+- Updated `UsageHistoryViewModelTests` to new multi-panel API and added frequency ordering test
+- Updated `docs/USAGE_HISTORY_IMPLEMENTATION_PLAN.md` to match UI behavior (all services + frequency order + rightmost History tab)
+- Build and tests pass
+
+## Iteration 78: Test execution optimization with xctestplan
+- **AgentBar.xctestplan (Fast)**: Excludes 3 slow integration test classes (NotifySocketListenerLifecycleTests, HookScriptFallbackTests, AgentNotifyMonitorSocketReceiveTests). Parallel execution enabled. 249 tests, ~15s.
+- **AgentBarFull.xctestplan (Full)**: All 267 tests with parallel execution. ~22s. For pre-commit validation.
+- **Shared xcscheme**: Created AgentBar.xcscheme linking Fast plan as default, Full plan as alternate.
+- **CLAUDE.md updated**: Added fast/full/single-class test commands to Build & Run section.
+- **TEST_HOST kept**: Removing TEST_HOST/BUNDLE_LOADER caused linker errors since tests use `@testable import AgentBar`. Kept app-hosted testing; speedup comes from parallelism and slow test exclusion.
+- All 267 tests passing
+
+## Iteration 77: Usage History Step 6 - build and runtime handoff
+- Rebuilt debug app with `xcodebuild build -project AgentBar.xcodeproj -scheme AgentBar -configuration Debug -derivedDataPath build -quiet`
+- Attempted runtime handoff:
+  - terminated existing AgentBar process (`pkill -x AgentBar`)
+  - attempted to relaunch app bundle (`open build/Build/Products/Debug/AgentBar.app`)
+- In this execution environment, `open` returned LaunchServices error `-600` and direct binary launch exited immediately, so persistent UI runtime verification could not be completed from the agent side
+- Delivered build artifact path for local verification: `build/Build/Products/Debug/AgentBar.app`
+
+## Iteration 76: Usage History Step 5 - test coverage
+- Added `UsageHistoryStoreTests`:
+  - day record peak/average aggregation
+  - secondary 5-minute bucket upsert behavior
+  - retention pruning (day + sample windows)
+  - persistence round-trip
+  - corrupt store backup and reset
+- Added `UsageHistoryViewModelTests`:
+  - heatmap cell count and level mapping
+  - daily summary calculation
+  - 7d cycle grouping and summary metrics
+  - non-7d cycle panel disable behavior
+- Updated `UsageViewModelTests`:
+  - verifies history records only successful provider results
+  - verifies no history write when all providers fail
+- Updated `SettingsViewBehaviorTests` with `SettingsTab.history` coverage
+- Test suite passes via `./scripts/test.sh`
+
+## Iteration 75: Usage History Step 4 - Settings History tab and UI
+- Added `UsageHistoryTabView` in `AgentBar/Views/Settings/UsageHistoryTabView.swift`
+- Added `History` tab in `SettingsView` with service/window/range controls
+- Implemented `Daily Heatmap` contribution-style grid with tooltip + legend + summary cards
+- Implemented conditional `7d Cycle Consistency` section with cycle strip and summary metrics
+- Added empty states for no history and insufficient 7d cycle data
+- Build passes
+
+## Iteration 74: Usage History Step 3 - History view model and cycle analytics
+- Added `UsageHistoryViewModel` in `AgentBar/ViewModels/UsageHistoryViewModel.swift`
+- Implemented daily heatmap data generation (`7 x weeks`) and daily summary metrics
+- Implemented secondary sample cycle grouping by `resetAt` for 7d consistency analysis
+- Added cycle metrics:
+  - completion rate
+  - days to 80% / 100%
+  - high-band hours (`>=80%`, capped segment)
+  - current completion streak
+- Wired history refresh to `Notification.Name.usageHistoryChanged`
+- Build passes
+
+## Iteration 73: Usage History Step 2 - fetch pipeline integration
+- `UsageViewModel` now accepts `historyStore: UsageHistoryStoreProtocol` for dependency injection
+- `fetchAllUsage()` now tracks provider outcomes as success/failure separately
+- Only successful fetch results are recorded to history via `historyStore.record(samples:recordedAt:)`
+- Failure fallback rows (`zeroUsageData`) remain visible in UI but are excluded from history recording
+- Added `Notification.Name.usageHistoryChanged` broadcast after successful history writes
+- Regenerated Xcode project with `xcodegen generate` to include newly added history source files in build
+- Build passes
+
+## Iteration 72: Usage History Step 1 - Models and persistent store
+- Added `UsageHistory` models in `AgentBar/Models/UsageHistory.swift`:
+  - `UsageHistoryDayRecord`
+  - `UsageHistorySecondarySample`
+  - `UsageHistoryStoreFile` (schema v2)
+  - `UsageHistoryWindow`
+- Added `UsageHistoryStore` actor in `AgentBar/Infrastructure/UsageHistoryStore.swift` with `UsageHistoryStoreProtocol`
+- Implemented persisted history storage at `~/Library/Application Support/AgentBar/usage-history.json`
+- Implemented day-level aggregation, secondary sample collection, retention pruning, and atomic JSON writes
+- Added corrupt file recovery and legacy schema v1 migration path
+- Build passes
+
+## Iteration 71: Fix Claude 7d row disappearing on API failure with valid cache
+- **Root cause**: When `fetchUsage()` threw (e.g. OAuth token expired overnight), `UsageViewModel.zeroUsageData()` returned `weeklyUsage: nil`, hiding the 7d row entirely even though cached 7d data was still valid (reset time not yet passed)
+- **Cache fallback on API failure**: Added `cachedOrThrow(_:)` to `ClaudeUsageProvider` — on any API error (401, network, etc.), checks UserDefaults cache before throwing. If at least one cached window (5h or 7d) has a valid reset time still in the future, returns cached values instead of throwing
+- **Behavior**: 5h resets after sleep → shows 0%. 7d still valid → shows cached %. Both windows expired + API failing → throws as before
+- **Tests added**: `testFallsBackToCacheOnAPIFailureWhenSevenDayCacheValid` (401 with valid 7d cache), `testFallsBackToCacheOnMissingCredentials` (nil token with valid 7d cache)
+- All 227 tests passing
+
+## Iteration 70: Add app icon to Asset Catalog + update README
+- **AppIcon asset catalog**: Created `Assets.xcassets/AppIcon.appiconset` with all macOS icon sizes (16–512@2x), added PBXResourcesBuildPhase to Xcode project so the icon is included in the app bundle
+- **README.md**: Simplified to match v0.4 feature set — cleaner service table, feature list, install/build sections
+- All 225 tests passing

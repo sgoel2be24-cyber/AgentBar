@@ -1,0 +1,24 @@
+#!/bin/zsh
+set -euo pipefail
+
+# Stable, dependency-free launcher for Claude Code lifecycle hooks. It forwards
+# the documented hook JSON unchanged to AgentBar and prints only AgentBar's
+# optional PermissionRequest decision back to Claude Code.
+socket_path="${AGENTBAR_CLAUDE_HOOK_SOCKET:-${HOME}/.agentbar/claude-hooks.sock}"
+maximum_bytes=1048576
+timeout_seconds="${AGENTBAR_CLAUDE_HOOK_TIMEOUT:-125}"
+payload="$(/usr/bin/head -c $((maximum_bytes + 1)))"
+
+if (( ${#payload} > maximum_bytes )); then
+  exit 0
+fi
+if [[ ! -S "${socket_path}" ]]; then
+  exit 0
+fi
+
+response="$(/usr/bin/printf '%s\n' "${payload}" | /usr/bin/nc -U -w "${timeout_seconds}" "${socket_path}" 2>/dev/null || true)"
+if [[ -n "${response//[[:space:]]/}" ]]; then
+  /usr/bin/printf '%s\n' "${response}"
+fi
+
+exit 0

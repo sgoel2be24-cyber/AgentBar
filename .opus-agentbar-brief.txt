@@ -1,0 +1,40 @@
+The complete current Claude Opus 5 implementation handoff is now stored at:
+
+docs/OPUS_5_AGENTBAR_POLISH_HANDOFF.md
+
+Read that file in full and implement it. It supersedes this earlier brief.
+
+<!-- Earlier brief retained below for historical context. -->
+
+User requests:
+1. Add an opt-in macOS Accessibility integration so AgentBar can act on approval requests owned by Codex Desktop / ChatGPT Desktop. AgentBar already detects an elevated Codex Desktop tool request from the privacy-safe local JSONL journal and moves that session to waitingPermission with "Approval needed in Codex"; a separate public Codex App Server client sees the active desktop task as notLoaded and cannot answer its server request. Therefore do not try to take App Server ownership or use private IPC. Use the documented macOS Accessibility APIs as an explicit optional bridge.
+2. Keep the current status-item click-to-open/click-again-to-close behavior, and also close the AgentBar popover whenever Escape is pressed while it is open.
+
+Accessibility requirements:
+- Never prompt for Accessibility permission merely on app launch. Add clear setup/status in Settings, and request System Settings permission only after an explicit user action.
+- Use AXIsProcessTrustedWithOptions / AXUIElement APIs behind a small injectable abstraction that is unit-testable.
+- Restrict automation to the verified Codex/ChatGPT desktop application bundle/process identity and to the active approval UI. Never scan or automate unrelated apps.
+- Recognize the native approval controls conservatively (at minimum Allow once and Deny; support exact stable variants only when discovered in existing code/UI evidence). Do not click if the target is absent, duplicated, ambiguous, stale, belongs to another process/window, or cannot be correlated to a currently waiting Codex Desktop session.
+- Do not decode, retain, log, or expose prompt text, command text, tool arguments, tool output, or arbitrary accessibility text. Store only minimal metadata needed for state/action safety.
+- Surface a normalized actionable permission request in the existing AgentBar permission UI only while both conditions hold: a currently waiting Codex Desktop session exists and an unambiguous matching desktop approval control set exists.
+- Wire AgentBar Allow Once / Deny decisions to AX press actions. Reconcile success/failure truthfully; never mark approved solely because a click was attempted. Existing journal tool-result completion should clear the state. Avoid stale "awaiting provider" cards.
+- Fail closed and show a concise non-actionable explanation/status when Accessibility is disabled or the desktop UI cannot be safely controlled.
+- Avoid "Allow always" unless there is an exact safe semantic and an existing PermissionDecision mapping; do not broaden authorization silently.
+- Preserve existing hook-owned Codex/Claude synchronous permission behavior.
+
+Escape requirement:
+- Escape closes/hides the popover while it is shown, returns focus naturally, and does nothing destructive.
+- Preserve clicking the status icon again to close.
+- Do not leak global event monitors; add/remove monitors with popover lifecycle and make the behavior testable.
+
+Verification:
+- Add focused unit tests for permission/trust state, strict target/ambiguity behavior, decision-to-AX action mapping, stale cleanup/reconciliation, privacy boundaries where applicable, and Escape popover behavior.
+- Run focused tests if feasible, but do not spend time fighting environment permission issues; report exact commands/results.
+- Ensure Swift 6 concurrency correctness and macOS 14+ compatibility.
+- Inspect and follow current project conventions. Relevant current files include AgentBar/Services/DesktopAgentActivityObserver.swift, AgentBar/Views/Popover/PopoverController.swift, permission models/stores/reducer/coordinator, SettingsView, AppDelegate, and their tests.
+- The app is private/personal, unsigned local Release builds are expected.
+- Current baseline: 386 tests total, 385 pass and one intentional Keychain skip; Release builds successfully.
+
+At the end, provide a concise summary of files changed, design/security decisions, test/build results, and any remaining user setup step.
+
+Execution note: the required read/edit/search/xcodebuild commands are pre-approved for this non-interactive run. Do not repeatedly probe for xcodegen or Xcode availability. Xcode is installed, the current project already builds, and the project structure will discover new Swift files through its existing groups. Proceed to implementation promptly.

@@ -1,0 +1,24 @@
+#!/bin/zsh
+set -euo pipefail
+
+# Stable, dependency-free launcher for Codex lifecycle hooks. It forwards the
+# documented hook JSON unchanged to AgentBar and prints only AgentBar's optional
+# permission decision back to Codex.
+socket_path="${AGENTBAR_CODEX_HOOK_SOCKET:-${HOME}/.agentbar/codex-hooks.sock}"
+maximum_bytes=1048576
+timeout_seconds="${AGENTBAR_CODEX_HOOK_TIMEOUT:-125}"
+payload="$(/usr/bin/head -c $((maximum_bytes + 1)))"
+
+if (( ${#payload} > maximum_bytes )); then
+  exit 0
+fi
+if [[ ! -S "${socket_path}" ]]; then
+  exit 0
+fi
+
+response="$(/usr/bin/printf '%s\n' "${payload}" | /usr/bin/nc -U -w "${timeout_seconds}" "${socket_path}" 2>/dev/null || true)"
+if [[ -n "${response//[[:space:]]/}" ]]; then
+  /usr/bin/printf '%s\n' "${response}"
+fi
+
+exit 0
