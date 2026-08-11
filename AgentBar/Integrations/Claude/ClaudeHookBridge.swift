@@ -157,13 +157,19 @@ enum ClaudeHookEventMapper {
         case "PermissionRequest": .waitingPermission
         case "Stop", "SubagentStop": .completed
         case "SessionEnd": .inactive
+        // Opening a session is not work. The harness sits idle at its prompt
+        // until the user submits something, and `Stop` is what ends a turn —
+        // so a session whose only hook was `SessionStart` would otherwise sit
+        // in Working now, captioned "Session started", for as long as it
+        // stayed open. Work begins at `UserPromptSubmit`.
+        case "SessionStart": .inactive
         default: .working
         }
     }
 
     private static func activity(for input: ClaudeHookInput) -> String? {
         switch input.hookEventName {
-        case "SessionStart": "Session started"
+        case "SessionStart": nil
         case "UserPromptSubmit": "Working on the current request"
         case "PermissionRequest": "Waiting for your approval"
         case "SubagentStart": "Subagent working"

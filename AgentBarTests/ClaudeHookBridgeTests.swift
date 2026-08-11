@@ -25,7 +25,10 @@ final class ClaudeHookBridgeTests: XCTestCase {
         XCTAssertEqual(session.harness, .claudeCode)
         XCTAssertEqual(session.model?.identifier, "claude-opus-5")
         XCTAssertEqual(session.model?.provenance, .hookEvent)
-        XCTAssertEqual(session.state, .working)
+        // Opening a session is not work; it is registered and tracked, but the
+        // card only enters Working now once a turn actually starts. See
+        // `SessionStartIsNotWorkingTests`.
+        XCTAssertEqual(session.state, .inactive)
         XCTAssertEqual(session.startedAt, observedAt)
         XCTAssertNil(mapping.permissionRequestID)
     }
