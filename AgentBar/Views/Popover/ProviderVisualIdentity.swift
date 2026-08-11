@@ -96,12 +96,17 @@ enum ProviderVisualIdentity {
         light: (0.706, 0.337, 0.208)
     )
 
-    /// Cursor slate. Distinct from the Codex graphite at a glance in both
-    /// appearances, so two neighbouring working cards are never confusable.
+    /// Cursor light blue.
+    ///
+    /// Deliberately brighter and bluer than the Codex graphite it sits beside —
+    /// the earlier slate was close enough to read as the same grey. It also
+    /// matches ``ServiceType/darkColor`` for Cursor, so the usage-row dot and
+    /// the working card finally agree; those two palettes previously disagreed
+    /// outright, with the dot rendering green.
     static let cursorSlate = adaptiveColor(
-        name: "AgentBarCursorSlate",
-        dark: (0.518, 0.647, 0.816),
-        light: (0.204, 0.353, 0.545)
+        name: "AgentBarCursorBlue",
+        dark: (0.443, 0.702, 0.949),
+        light: (0.129, 0.451, 0.784)
     )
 
     /// Tint for the menu-bar item while exactly one agent is working.
@@ -134,7 +139,7 @@ enum ProviderVisualIdentity {
         switch provider {
         case .codex: Color(red: 0.106, green: 0.114, blue: 0.129)
         case .claude: Color(red: 0.847, green: 0.467, blue: 0.337)
-        case .cursor: Color(red: 0.204, green: 0.286, blue: 0.404)
+        case .cursor: Color(red: 0.145, green: 0.353, blue: 0.573)
         case .buzz: Color(red: 0.451, green: 0.341, blue: 0.055)
         default: .gray
         }

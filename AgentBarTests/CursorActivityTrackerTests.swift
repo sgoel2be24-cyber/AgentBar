@@ -183,14 +183,83 @@ final class CursorActivityTrackerTests: XCTestCase {
                 metadata: metadata,
                 header: header,
                 isStreaming: true,
+                lastActivityAt: start,
                 observedAt: start
             )
         )
         XCTAssertEqual(session.state, .working)
 
-        // A live session is stamped now, not with Cursor's turn-boundary
-        // timestamp, so the reducer cannot reject it as stale.
+        // A live session is stamped with its last row, not with Cursor's
+        // turn-boundary timestamp, so the reducer cannot reject it as stale.
         XCTAssertEqual(session.updatedAt, start)
+        XCTAssertGreaterThan(session.updatedAt, header.lastUpdatedAt!)
+    }
+
+    /// Regression: the card froze on `working` for minutes after the agent
+    /// stopped.
+    ///
+    /// The first fix stamped a streaming session with the observation time.
+    /// When streaming ended the timestamp fell back to Cursor's turn-boundary
+    /// value — i.e. it went *backwards* — and `AgentStateReducer` drops any
+    /// observation older than the one it holds, so every later update was
+    /// discarded and the state never left `working`.
+    func testTimestampNeverGoesBackwardsWhenStreamingStops() throws {
+        let turnBoundary = start.addingTimeInterval(-600)
+        let header = CursorComposerHeader(composerId: composer, lastUpdatedAt: turnBoundary)
+        let metadata = CursorComposerMetadata(composerId: composer, status: "completed")
+
+        // Mid-stream: stamped with the last row that arrived.
+        let lastGrowth = start
+        let streaming = try XCTUnwrap(
+            CursorSessionMapper.session(
+                metadata: metadata,
+                header: header,
+                isStreaming: true,
+                lastActivityAt: lastGrowth,
+                observedAt: start
+            )
+        )
+        XCTAssertEqual(streaming.state, .working)
+        XCTAssertEqual(streaming.updatedAt, lastGrowth)
+
+        // The turn ends. The composer is no longer streaming, but the activity
+        // timestamp is unchanged — so the transition is not older than what the
+        // reducer already holds and cannot be rejected as stale.
+        let stopped = try XCTUnwrap(
+            CursorSessionMapper.session(
+                metadata: metadata,
+                header: header,
+                isStreaming: false,
+                lastActivityAt: lastGrowth,
+                observedAt: start.addingTimeInterval(30)
+            )
+        )
+        XCTAssertEqual(stopped.state, .completed)
+        XCTAssertGreaterThanOrEqual(
+            stopped.updatedAt,
+            streaming.updatedAt,
+            "the transition out of working must never carry an older timestamp"
+        )
+        XCTAssertEqual(stopped.updatedAt, lastGrowth)
+    }
+
+    /// A composer that never streamed keeps Cursor's own timestamp, so the
+    /// recency ordering of finished chats is unaffected.
+    func testTimestampFallsBackToCursorsOwnWhenNothingStreamed() throws {
+        let turnBoundary = start.addingTimeInterval(-600)
+        let session = try XCTUnwrap(
+            CursorSessionMapper.session(
+                metadata: CursorComposerMetadata(composerId: composer, status: "completed"),
+                header: CursorComposerHeader(
+                    composerId: composer,
+                    lastUpdatedAt: turnBoundary
+                ),
+                isStreaming: false,
+                lastActivityAt: nil,
+                observedAt: start
+            )
+        )
+        XCTAssertEqual(session.updatedAt, turnBoundary)
     }
 
     func testNonStreamingComposerKeepsItsReportedState() throws {

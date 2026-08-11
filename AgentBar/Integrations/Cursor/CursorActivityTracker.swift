@@ -63,6 +63,19 @@ struct CursorActivityTracker: Sendable {
         )
     }
 
+    /// When this composer last produced a new row, or `nil` if it never has in
+    /// this process's lifetime.
+    ///
+    /// Used as the session's `updatedAt`. It is monotonic — it advances while
+    /// rows arrive and then freezes — which is what keeps the reducer accepting
+    /// the transition out of `working`. Stamping the observation time instead
+    /// made a live session carry a timestamp that later *went backwards* to
+    /// Cursor's turn-boundary value, and the reducer dropped every subsequent
+    /// update as stale, freezing the card on `working` indefinitely.
+    func lastActivityAt(for composer: String) -> Date? {
+        lastGrowthAt[composer]
+    }
+
     /// Test seam: the composers that would be reported working at `now` without
     /// folding in new counts.
     func workingComposers(at now: Date) -> Set<String> {

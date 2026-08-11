@@ -126,6 +126,7 @@ enum CursorSessionMapper {
         metadata: CursorComposerMetadata,
         header: CursorComposerHeader,
         isStreaming: Bool = false,
+        lastActivityAt: Date? = nil,
         observedAt: Date
     ) -> AgentSession? {
         // Drafts have never run, archived composers are dismissed, and
@@ -133,14 +134,20 @@ enum CursorSessionMapper {
         guard !header.isDraft, !header.isArchived, !header.isSubagent else {
             return nil
         }
-        // A streaming composer is happening *now*. Cursor only rewrites
-        // `lastUpdatedAt` at turn boundaries, so using it here would stamp a
-        // live session with a timestamp minutes in the past — which the reducer
-        // would reject as stale and which would sort the card below finished
-        // work.
-        let updatedAt = isStreaming
-            ? observedAt
-            : (header.lastUpdatedAt ?? header.createdAt ?? observedAt)
+        // Cursor only rewrites `lastUpdatedAt` at turn boundaries, so a live
+        // session would otherwise carry a timestamp minutes in the past — the
+        // reducer would reject it as stale and it would sort below finished
+        // work. `lastActivityAt` is the moment the composer last produced a
+        // row, which advances while streaming and then freezes.
+        //
+        // It must never go backwards: the reducer drops any observation older
+        // than the one it already holds, so a timestamp that fell back to the
+        // header value when streaming stopped would freeze the card on
+        // `working` forever.
+        let reported = header.lastUpdatedAt ?? header.createdAt ?? observedAt
+        let updatedAt = [reported, lastActivityAt]
+            .compactMap { $0 }
+            .max() ?? observedAt
         return AgentSession(
             id: SessionID(header.composerId),
             provider: .cursor,

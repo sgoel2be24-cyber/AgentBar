@@ -125,6 +125,7 @@ actor CursorDesktopActivityScanner {
                     metadata: metadata,
                     header: header,
                     isStreaming: streaming.contains(header.composerId),
+                    lastActivityAt: tracker.lastActivityAt(for: header.composerId),
                     observedAt: now
                 )
             }
