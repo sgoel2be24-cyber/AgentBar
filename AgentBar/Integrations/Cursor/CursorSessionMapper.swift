@@ -27,12 +27,18 @@ enum CursorSessionMapper {
     /// something before it can continue.
     static func state(
         metadata: CursorComposerMetadata,
-        header: CursorComposerHeader
+        header: CursorComposerHeader,
+        isStreaming: Bool = false
     ) -> AgentState {
         if header.hasBlockingPendingActions {
             return .waitingPermission
         }
-        if metadata.generatingBubbleCount > 0 || metadata.isContinuationInProgress {
+        // `isStreaming` comes from ``CursorActivityTracker`` and is the signal
+        // that actually fires: `generatingBubbleCount` is always zero on disk
+        // even mid-stream, so it is kept only for the day Cursor starts
+        // flushing it.
+        if isStreaming || metadata.generatingBubbleCount > 0
+            || metadata.isContinuationInProgress {
             return .working
         }
         if header.hasUnreadMessages {
@@ -119,6 +125,7 @@ enum CursorSessionMapper {
     static func session(
         metadata: CursorComposerMetadata,
         header: CursorComposerHeader,
+        isStreaming: Bool = false,
         observedAt: Date
     ) -> AgentSession? {
         // Drafts have never run, archived composers are dismissed, and
@@ -126,7 +133,14 @@ enum CursorSessionMapper {
         guard !header.isDraft, !header.isArchived, !header.isSubagent else {
             return nil
         }
-        let updatedAt = header.lastUpdatedAt ?? header.createdAt ?? observedAt
+        // A streaming composer is happening *now*. Cursor only rewrites
+        // `lastUpdatedAt` at turn boundaries, so using it here would stamp a
+        // live session with a timestamp minutes in the past — which the reducer
+        // would reject as stale and which would sort the card below finished
+        // work.
+        let updatedAt = isStreaming
+            ? observedAt
+            : (header.lastUpdatedAt ?? header.createdAt ?? observedAt)
         return AgentSession(
             id: SessionID(header.composerId),
             provider: .cursor,
@@ -136,7 +150,7 @@ enum CursorSessionMapper {
             workingDirectory: nil,
             parentID: nil,
             model: modelIdentity(metadata: metadata, observedAt: observedAt),
-            state: state(metadata: metadata, header: header),
+            state: state(metadata: metadata, header: header, isStreaming: isStreaming),
             currentActivity: nil,
             startedAt: header.createdAt,
             updatedAt: updatedAt,

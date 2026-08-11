@@ -2,6 +2,17 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 106: Cursor never showed as working — the signal is row growth, not a flag
+- **Root cause**: `CursorSessionMapper` keyed `working` off `composerData.generatingBubbleIds`. Sampling a live agent run on 2026-08-11 showed that field is **empty on disk even mid-stream** — all twenty composers reported zero while one was visibly streaming — because Cursor keeps it in memory. The working state therefore could never fire, and every Cursor agent went straight to `Recently active`.
+- **What actually moves**: the `bubbleId:<composerId>:<bubbleId>` rows in `cursorDiskKV`, at roughly five new rows every four seconds. The captured arc: `463 → 468 → 473 → 476 … → 489`, then flat once the turn ended. `checkpointAt` also moves but only at file-edit checkpoints, and `lastUpdatedAt` only at turn boundaries — neither is continuous enough.
+- **`CursorActivityTracker`**: holds per-composer row counts between polls and reports a composer working when its count grew. This keeps the "never infer working from silence" rule — silence produces no growth. The first sighting of a composer is a baseline that claims nothing, so a fresh composer needs one extra poll (two seconds) before it can count, and a shrinking count is never activity.
+- **25s grace**: rows do not arrive on a metronome, so a tool call or a long think would otherwise flicker the card off mid-turn. The cost is that a card can linger up to 25s past the end of a turn, which is the right direction to err given the alternative was a card that never appeared.
+- **Fresh timestamp while streaming**: Cursor only rewrites `lastUpdatedAt` at turn boundaries, so a live session was being stamped minutes in the past. The reducer would reject that as stale and it would sort below finished work, so a streaming session now carries `observedAt`.
+- **Stale blob status is overruled**: the live store held `status: "completed"` (and briefly `"aborted"`) for the composer that was actively streaming, because `composerData` is rewritten well behind the event. Streaming outranks it; a blocking approval still outranks streaming.
+- **Counts only, never values**: the new query groups `bubbleId:` keys and reads no bubble value, so the privacy boundary is unchanged.
+- **Tests added**: `CursorActivityTrackerTests` (13), including a replay of the real capture, first-sighting and shrink rules, the grace window, independent and simultaneous composers, composer deletion, and the session wiring including the stale-status and blocking-approval cases.
+- All 671 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 105: Opening a session is not working
 - **Root cause**: both hook mappers sent `SessionStart` to `default: .working`. Merely opening a Claude Code or Codex session therefore put a card in **Working now**, captioned "Session started", and left it there until a `Stop`/`SessionEnd` hook arrived. A desktop session parked at its prompt looked permanently busy — the reported "it says Claude is working when it isn't".
 - **The distinction**: a session opening means the harness exists and is idle at its prompt. Work starts at `UserPromptSubmit` and ends at `Stop`. `SessionStart` now maps to `.inactive` in both `ClaudeHookEventMapper` and `CodexHookEventMapper`, and its "Session started" caption is dropped — a caption describing work has no business on a card that is not working.

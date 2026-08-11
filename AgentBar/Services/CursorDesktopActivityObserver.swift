@@ -101,6 +101,9 @@ extension CursorDesktopActivityObserver: ManualRefreshSource {
 /// Does the actual store read, off the main actor.
 actor CursorDesktopActivityScanner {
     private let reader: CursorLocalSessionReader
+    /// Holds the per-composer row counts between polls; growth is what tells us
+    /// a composer is streaming.
+    private var tracker = CursorActivityTracker()
     /// Sessions older than this are not republished; they already live in
     /// `Recently active` and re-emitting them on every poll is pure churn.
     private let recencyWindow: TimeInterval
@@ -115,11 +118,13 @@ actor CursorDesktopActivityScanner {
 
     func scan(at now: Date) -> [AgentEvent] {
         let cutoff = now.addingTimeInterval(-recencyWindow)
+        let streaming = tracker.update(counts: reader.readBubbleCounts(), at: now)
         return reader.readComposers()
             .compactMap { header, metadata in
                 CursorSessionMapper.session(
                     metadata: metadata,
                     header: header,
+                    isStreaming: streaming.contains(header.composerId),
                     observedAt: now
                 )
             }

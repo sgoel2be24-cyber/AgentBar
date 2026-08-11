@@ -137,6 +137,51 @@ struct CursorLocalSessionReader: Sendable {
         return try? JSONDecoder().decode(HeaderFlags.self, from: data)
     }
 
+    /// Number of conversation rows Cursor has written per composer.
+    ///
+    /// This is the only usable liveness signal Cursor exposes on disk. The
+    /// `generatingBubbleIds` field inside `composerData` stays **empty even
+    /// while an agent is actively streaming** — verified against a live run on
+    /// 2026-08-11 — because Cursor keeps it in memory. What does move is the
+    /// `bubbleId:<composerId>:<bubbleId>` rows, which grew by roughly five
+    /// every four seconds throughout that run.
+    ///
+    /// Only keys are counted; no bubble value is ever read, so no conversation
+    /// content crosses this boundary.
+    func readBubbleCounts() -> [String: Int] {
+        guard isAvailable else { return [:] }
+        var db: OpaquePointer?
+        let uri = "file:\(databasePath)?mode=ro"
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            return [:]
+        }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 200)
+        return readBubbleCounts(db: db)
+    }
+
+    /// `bubbleId:` is nine characters, so the composer UUID starts at 10 and
+    /// runs 36 characters.
+    private func readBubbleCounts(db: OpaquePointer?) -> [String: Int] {
+        let sql = """
+        SELECT substr(key, 10, 36) AS composer, count(*)
+        FROM cursorDiskKV
+        WHERE key LIKE 'bubbleId:%'
+        GROUP BY composer
+        """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [:] }
+        defer { sqlite3_finalize(stmt) }
+
+        var counts: [String: Int] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let idText = sqlite3_column_text(stmt, 0) else { continue }
+            counts[String(cString: idText)] = Int(sqlite3_column_int(stmt, 1))
+        }
+        return counts
+    }
+
     // MARK: - composerData
 
     private func readMetadata(db: OpaquePointer?, composerId: String) -> CursorComposerMetadata? {
