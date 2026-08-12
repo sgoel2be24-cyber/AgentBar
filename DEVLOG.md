@@ -2,6 +2,12 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 108: Cursor gets its own mark
+- **Logo sourced from the installed app**: `ProviderLogoCursor` is extracted from `/Applications/Cursor.app/Contents/Resources/Cursor.icns` at 64pt/128pt, matching the existing `ProviderLogoCodex` and `ProviderLogoClaude` image sets exactly. Taking it from the local install means the mark is the authentic one rather than a redrawn approximation, and no new file had to be supplied.
+- **Wired through the existing path**: `logoAssetName(for: .cursor)` now returns the asset, so `ProviderAvatarView` picks it up with no view change; the derived `CU` initials drop back to being the defensive fallback for a failed asset load, which is what they are for the other providers. No `project.pbxproj` change was needed — the whole `Assets.xcassets` is a single resource reference.
+- **Tests updated**: `testProvidersWithoutSuppliedArtworkHaveNoLogo` had asserted Cursor has no artwork and no longer lists it; the bundled-asset load test now covers all three marks, checking each is square and loadable from the app bundle.
+- All 673 tests passing (1 intentional system Keychain skip); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 107: Cursor stuck on Working, and one colour for Cursor everywhere
 - **Stuck on `working` was a regression from Iteration 106**: that fix stamped a streaming session with the observation time. When streaming ended, the timestamp fell back to Cursor's turn-boundary `lastUpdatedAt` — i.e. it went **backwards** — and `AgentStateReducer.applySessionObserved` drops any observation older than the one it already holds (`existing.updatedAt > occurredAt`). Every later update was therefore discarded and the card never left `working`.
 - **Monotonic activity timestamp**: `CursorActivityTracker.lastActivityAt(for:)` exposes when a composer last produced a row, and the session's `updatedAt` is now `max(reported, lastActivityAt)`. It advances while rows arrive and then freezes, so the transition out of `working` carries a timestamp equal to — never older than — the one the reducer holds, and is accepted. A composer that never streamed keeps Cursor's own timestamp, so recency ordering of finished chats is unchanged.

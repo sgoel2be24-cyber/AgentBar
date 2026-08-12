@@ -8,7 +8,7 @@ final class ProviderVisualIdentityTests: XCTestCase {
 
     // MARK: - Logos
 
-    func testCodexAndClaudeMapToTheSuppliedLogoAssets() {
+    func testBundledProvidersMapToTheirLogoAssets() {
         XCTAssertEqual(
             ProviderVisualIdentity.logoAssetName(for: .codex),
             "ProviderLogoCodex"
@@ -17,17 +17,22 @@ final class ProviderVisualIdentityTests: XCTestCase {
             ProviderVisualIdentity.logoAssetName(for: .claude),
             "ProviderLogoClaude"
         )
+        // Cursor's mark is extracted from the installed Cursor.app icon.
+        XCTAssertEqual(
+            ProviderVisualIdentity.logoAssetName(for: .cursor),
+            "ProviderLogoCursor"
+        )
     }
 
     func testProvidersWithoutSuppliedArtworkHaveNoLogo() {
-        for provider in [ProviderID.cursor, .gemini, .copilot, .zai, .opencode] {
+        for provider in [ProviderID.gemini, .copilot, .zai, .opencode] {
             XCTAssertNil(ProviderVisualIdentity.logoAssetName(for: provider))
         }
     }
 
     func testSuppliedLogoAssetsLoadFromTheAppBundle() throws {
         let bundle = Bundle(for: PopoverController.self)
-        for name in ["ProviderLogoCodex", "ProviderLogoClaude"] {
+        for name in ["ProviderLogoCodex", "ProviderLogoClaude", "ProviderLogoCursor"] {
             let image = try XCTUnwrap(
                 bundle.image(forResource: name),
                 "\(name) must exist in the asset catalog."

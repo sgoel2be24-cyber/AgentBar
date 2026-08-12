@@ -41,6 +41,7 @@ enum ProviderVisualIdentity {
         switch provider {
         case .codex: "ProviderLogoCodex"
         case .claude: "ProviderLogoClaude"
+        case .cursor: "ProviderLogoCursor"
         default: nil
         }
     }
@@ -50,8 +51,6 @@ enum ProviderVisualIdentity {
         switch provider {
         case .codex: "CX"
         case .claude: "CL"
-        // Cursor has no bundled mark, so its derived `CU` initials are the
-        // primary avatar rather than a fallback.
         default: String(provider.rawValue.prefix(2)).uppercased()
         }
     }
