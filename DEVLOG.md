@@ -2,6 +2,15 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 113: Antigravity shows Gemini's real 5h and weekly limits
+- **Found the RPC that actually feeds the panel**: `GetUserStatus` reports one fraction per model, which is why Iteration 110 could only produce a single window per pool. `RetrieveUserQuotaSummary` is the one Antigravity's own usage panel reads, and it carries the real split — a `weekly` and a `5h` bucket per group, each with its own `remainingFraction` and `resetTime`.
+- **Gemini only**: the `Claude and GPT models` group meters third-party models inside Antigravity, which AgentBar already tracks through their own providers. Showing it here would have been a second, unrelated number under the same name, so only the Gemini pool is surfaced.
+- **Real window labels**: `window: "5h"` and `"weekly"` map to 300 and 10080 minutes, so the rows render as `5h` and `7d` through the existing `durationLabel` — identical to every other multi-window provider — with `5h` sorted first. The bucket no longer needs a name, so the Iteration 111 pool-name labels are gone with it.
+- **No more `tokens n/a` for a provider with no tokens**: that disclosure is correct for a provider that *is* token metered but reported no counts (Claude, Codex). Antigravity meters cost proportionally and has no token concept, so the text named a unit that was never missing. `TokenUsageAvailability.nonTokenDenominatedProviders` scopes the disclosure, and the token-metered providers are asserted to keep it.
+- **Superseded path deleted rather than left beside the new one**: the per-model `windows(from:)`, the `AntigravityUserStatusResponse` snapshot overload, `AntigravityModelFamily`, and the model-config types are gone. `GetUserStatus` is still called, but now only for `userTier.description` — the plan name, which the quota RPC does not carry.
+- **Tests rewritten** against the captured `RetrieveUserQuotaSummary` payload: pool filtering, 5h-before-weekly ordering, remaining→used inversion against the real fractions, per-window resets, the absent amount and absent disclosure, that token-metered providers keep theirs, the unavailable path, identity redaction, and process/port discovery.
+- All 690 tests passing (2 intentional skips); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 112: Window labels fit on one line
 - **Root cause**: the window-label column in `ProviderQuotaMetricRow` was a fixed `frame(width: 30)`, which is exactly what `5h` and `7d` need and all it ever held. Once Antigravity started naming its pools, `Gemini` wrapped to two lines and `Claude & GPT` to three inside that width.
 - **Floor, not cap**: the label is now `lineLimit(1)` + `fixedSize(horizontal:)` inside `frame(minWidth: 30)`, so the short duration labels still align across rows while a named pool takes the room it needs. The amount slot's own 96pt minimum and the trailing percentage are unchanged, so the rest of the row grid is unaffected.

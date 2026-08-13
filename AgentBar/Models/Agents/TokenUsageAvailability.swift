@@ -281,12 +281,25 @@ enum TokenUsageAvailability {
     /// Percent windows deliberately do not repeat their own percentage here: the
     /// truthful percentage already prints at the trailing edge of the row, so
     /// the slot carries the honest "no token counts" disclosure instead.
+    /// Providers whose quota is not denominated in tokens at all.
+    ///
+    /// `tokens n/a` is the right disclosure for a provider that *is* token
+    /// metered but reported no counts — Claude and Codex. Antigravity meters
+    /// cost proportionally and has no token concept, so the same text would
+    /// name a unit that was never missing; its rows show nothing instead.
+    static let nonTokenDenominatedProviders: Set<ProviderID> = [.antigravity]
+
     static func amountSlot(
         tokenUsage: TokenUsageDisplay,
         unit: UsageUnit,
         used: Double,
-        total: Double
+        total: Double,
+        provider: ProviderID? = nil
     ) -> UsageAmountSlot {
+        if let provider, nonTokenDenominatedProviders.contains(provider),
+           case .notTokenBased = tokenUsage {
+            return .empty
+        }
         switch tokenUsage {
         case .exact(let exactUsed, let exactTotal):
             return .pair(text: pairText(exactUsed, exactTotal), isEstimated: false)

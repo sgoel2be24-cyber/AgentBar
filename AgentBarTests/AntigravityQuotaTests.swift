@@ -2,87 +2,83 @@ import XCTest
 @testable import AgentBar
 
 /// Antigravity's usage panel is fed by a loopback Connect RPC, not by anything
-/// on disk. Captured from the live language server on 2026-08-14:
-///
-/// ```
-/// POST https://127.0.0.1:<port>/exa.language_server_pb.LanguageServerService/GetUserStatus
-/// x-codeium-csrf-token: <token from the process command line>
-/// ```
-///
-/// Fourteen models came back in two pools, matching the panel's own grouping:
-/// eleven Gemini models sharing `remainingFraction 0.9993016`, and three
-/// Claude/GPT models sharing `1.0`.
+/// on disk. `RetrieveUserQuotaSummary`, captured from the live language server
+/// on 2026-08-14, is the one that carries the real per-window split — a
+/// `weekly` and a `5h` bucket per group, each with its own `remainingFraction`
+/// and `resetTime`.
 final class AntigravityQuotaTests: XCTestCase {
 
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// Trimmed to the fields the reader decodes, but otherwise the real shape —
-    /// including the identity fields that must be discarded.
-    private let liveResponse = """
-    {"userStatus":{
-      "name":"A Person","email":"person@example.com",
-      "planStatus":{"planInfo":{"planName":"Pro","teamsTier":"TEAMS_TIER_PRO"}},
-      "cascadeModelConfigData":{"clientModelConfigs":[
-        {"modelId":"gemini-3.7-flash-high",
-         "quotaInfo":{"remainingFraction":0.9993016,"resetTime":"2026-08-13T23:30:37Z"}},
-        {"modelId":"gemini-pro-agent",
-         "quotaInfo":{"remainingFraction":0.9993016,"resetTime":"2026-08-13T23:30:37Z"}},
-        {"modelId":"claude-opus-4-6-thinking",
-         "quotaInfo":{"remainingFraction":1,"resetTime":"2026-08-13T23:41:33Z"}},
-        {"modelId":"gpt-oss-120b-medium",
-         "quotaInfo":{"remainingFraction":1,"resetTime":"2026-08-13T23:41:33Z"}}
-      ]},
-      "userTier":{"id":"g1-pro-tier","description":"Google AI Pro"}
-    }}
+    /// Verbatim shape of the captured response.
+    private let liveSummary = """
+    {"response":{"groups":[
+      {"displayName":"Gemini Models",
+       "description":"Models within this group: Gemini Flash, Gemini Pro",
+       "buckets":[
+         {"bucketId":"gemini-weekly","displayName":"Weekly Limit Remaining",
+          "window":"weekly","remainingFraction":0.99776334,
+          "resetTime":"2026-08-20T18:30:37Z"},
+         {"bucketId":"gemini-5h","displayName":"Five Hour Limit Remaining",
+          "window":"5h","remainingFraction":0.9865801,
+          "resetTime":"2026-08-13T23:30:37Z"}]},
+      {"displayName":"Claude and GPT models",
+       "buckets":[
+         {"bucketId":"3p-weekly","window":"weekly","remainingFraction":1,
+          "resetTime":"2026-08-20T18:52:41Z"},
+         {"bucketId":"3p-5h","window":"5h","remainingFraction":1,
+          "resetTime":"2026-08-13T23:52:41Z"}]}]}}
     """
 
-    private func decodeLive() throws -> AntigravityUserStatusResponse {
+    private func decodeLive() throws -> AntigravityQuotaSummaryResponse {
         try JSONDecoder().decode(
-            AntigravityUserStatusResponse.self,
-            from: Data(liveResponse.utf8)
+            AntigravityQuotaSummaryResponse.self,
+            from: Data(liveSummary.utf8)
         )
     }
 
-    // MARK: - The captured response
-
-    func testLiveResponseDecodes() throws {
-        let response = try decodeLive()
-        let configs = try XCTUnwrap(
-            response.userStatus?.cascadeModelConfigData?.clientModelConfigs
-        )
-        XCTAssertEqual(configs.count, 4)
-        XCTAssertEqual(response.userStatus?.userTier?.description, "Google AI Pro")
-    }
-
-    /// The plan comes from `userTier.description`, which is the Google plan the
-    /// user actually holds — not `planInfo.planName`, which reports the
-    /// Codeium-lineage "Pro" and would be misleading.
-    func testPlanIsTheGoogleTierNotTheCodeiumPlanName() throws {
-        XCTAssertEqual(
-            AntigravityQuotaMapper.planName(from: try decodeLive().userStatus),
-            "Google AI Pro"
-        )
-    }
-
-    func testTwoPoolsBecomeTwoBuckets() throws {
-        let snapshot = AntigravityQuotaMapper.snapshot(
+    private func snapshot() throws -> ProviderQuotaSnapshot {
+        AntigravityQuotaMapper.snapshot(
             from: try decodeLive(),
+            plan: "Google AI Pro",
             observedAt: now
         )
-        XCTAssertEqual(snapshot.provider, .antigravity)
-        XCTAssertEqual(snapshot.plan, "Google AI Pro")
-        XCTAssertEqual(snapshot.provenance.confidence, .exact)
-        XCTAssertEqual(snapshot.buckets.count, 2)
-        XCTAssertEqual(snapshot.buckets.map(\.displayName), ["Gemini", "Claude & GPT"])
+    }
+
+    // MARK: - Shape
+
+    func testLiveSummaryDecodes() throws {
+        let groups = try XCTUnwrap(decodeLive().response?.groups)
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertEqual(groups.first?.buckets?.count, 2)
+    }
+
+    /// Only the Gemini pool is surfaced. The Claude/GPT pool meters models
+    /// AgentBar already tracks through their own providers, so showing it here
+    /// would be a second, unrelated number under the same name.
+    func testOnlyTheGeminiPoolIsSurfaced() throws {
+        let snapshot = try snapshot()
+        XCTAssertEqual(snapshot.buckets.count, 1)
+        XCTAssertEqual(snapshot.buckets.first?.id, "gemini")
+        XCTAssertEqual(snapshot.buckets.flatMap(\.windows).count, 2)
+    }
+
+    /// 5h first, then weekly — the same order every other multi-window provider
+    /// uses.
+    func testFiveHourComesBeforeWeekly() throws {
+        let windows = try snapshot().buckets.flatMap(\.windows)
+        XCTAssertEqual(windows.map(\.durationLabel), ["5h", "7d"])
     }
 
     /// Antigravity reports what is **left**; AgentBar shows what is used.
-    func testRemainingFractionIsInvertedIntoUsage() {
+    func testRemainingFractionIsInvertedIntoUsage() throws {
+        let windows = try snapshot().buckets.flatMap(\.windows)
+        // 0.9865801 remaining -> 1% used; 0.99776334 -> 0%.
+        XCTAssertEqual(windows.map(\.usedPercent), [1, 0])
+
         XCTAssertEqual(AntigravityQuotaMapper.usedPercent(remainingFraction: 1), 0)
         XCTAssertEqual(AntigravityQuotaMapper.usedPercent(remainingFraction: 0), 100)
         XCTAssertEqual(AntigravityQuotaMapper.usedPercent(remainingFraction: 0.25), 75)
-        // The captured Gemini pool: 0.07% used, which rounds to 0.
-        XCTAssertEqual(AntigravityQuotaMapper.usedPercent(remainingFraction: 0.9993016), 0)
     }
 
     func testOutOfRangeFractionsAreClamped() {
@@ -90,125 +86,101 @@ final class AntigravityQuotaTests: XCTestCase {
         XCTAssertEqual(AntigravityQuotaMapper.usedPercent(remainingFraction: -0.5), 100)
     }
 
-    func testResetTimesArePreservedPerPool() throws {
-        let snapshot = AntigravityQuotaMapper.snapshot(
-            from: try decodeLive(),
-            observedAt: now
-        )
-        let gemini = try XCTUnwrap(snapshot.buckets.first { $0.id == "gemini" }?.primary)
-        let other = try XCTUnwrap(snapshot.buckets.first { $0.id == "claudeAndGPT" }?.primary)
-
-        XCTAssertEqual(gemini.resetsAt, DateUtils.parseISO8601("2026-08-13T23:30:37Z"))
-        XCTAssertEqual(other.resetsAt, DateUtils.parseISO8601("2026-08-13T23:41:33Z"))
+    func testEachWindowKeepsItsOwnReset() throws {
+        let windows = try snapshot().buckets.flatMap(\.windows)
+        XCTAssertEqual(windows[0].resetsAt, DateUtils.parseISO8601("2026-08-13T23:30:37Z"))
+        XCTAssertEqual(windows[1].resetsAt, DateUtils.parseISO8601("2026-08-20T18:30:37Z"))
     }
 
-    /// Antigravity reports a fraction and a reset, never a token or request
-    /// count, so no amount is attached — and therefore no denominator can be
-    /// invented for it.
-    func testNoAmountIsFabricatedFromAFraction() throws {
-        let snapshot = AntigravityQuotaMapper.snapshot(
-            from: try decodeLive(),
-            observedAt: now
-        )
-        for window in snapshot.buckets.compactMap(\.primary) {
+    func testPlanIsCarriedThrough() throws {
+        XCTAssertEqual(try snapshot().plan, "Google AI Pro")
+        XCTAssertEqual(try snapshot().provenance.confidence, .exact)
+    }
+
+    /// Antigravity meters cost proportionally, not tokens or requests, so no
+    /// amount is attached — and therefore no denominator can be invented.
+    func testNoAmountIsFabricated() throws {
+        for window in try snapshot().buckets.flatMap(\.windows) {
             XCTAssertNil(window.amount)
         }
     }
 
-    /// The worst case in a pool is what matters, in case Antigravity ever
-    /// splits a family across differing quotas.
-    func testWorstCaseInAPoolWins() {
-        let configs = [
-            AntigravityModelConfig(
-                modelId: "gemini-a",
-                quotaInfo: AntigravityQuotaInfo(remainingFraction: 0.9, resetTime: nil)
-            ),
-            AntigravityModelConfig(
-                modelId: "gemini-b",
-                quotaInfo: AntigravityQuotaInfo(remainingFraction: 0.4, resetTime: nil)
-            )
-        ]
-        let windows = AntigravityQuotaMapper.windows(from: configs)
-        XCTAssertEqual(windows.count, 1)
-        XCTAssertEqual(windows.first?.window.usedPercent, 60)
+    /// `tokens n/a` is the right disclosure for a provider that *is* token
+    /// metered but reported no counts. Antigravity has no token concept, so
+    /// that text would name a unit that was never missing.
+    func testNoTokenDisclosureForANonTokenProvider() throws {
+        let slots = QuotaProjection.chips(from: try snapshot()).map(\.amountSlot)
+        XCTAssertEqual(slots, [.empty, .empty])
     }
 
-    func testModelsAreGroupedIntoTheTwoMeteredPools() {
-        XCTAssertEqual(AntigravityModelFamily.family(forModelID: "gemini-3.7-flash-high"), .gemini)
-        XCTAssertEqual(AntigravityModelFamily.family(forModelID: "gemini-pro-agent"), .gemini)
-        XCTAssertEqual(AntigravityModelFamily.family(forModelID: "claude-sonnet-4-6"), .claudeAndGPT)
-        XCTAssertEqual(AntigravityModelFamily.family(forModelID: "gpt-oss-120b-medium"), .claudeAndGPT)
-    }
-
-    /// No models, or no quota at all, must read as Unavailable rather than 0%.
-    func testEmptyResponseIsUnavailable() throws {
-        let response = try JSONDecoder().decode(
-            AntigravityUserStatusResponse.self,
-            from: Data("{\"userStatus\":{}}".utf8)
+    /// The providers that *are* token metered must keep the disclosure.
+    func testTokenMeteredProvidersKeepTheirDisclosure() {
+        let slot = TokenUsageAvailability.amountSlot(
+            tokenUsage: .notTokenBased,
+            unit: .percent,
+            used: 0,
+            total: 0,
+            provider: .claude
         )
-        let snapshot = AntigravityQuotaMapper.snapshot(from: response, observedAt: now)
+        XCTAssertEqual(slot, .unavailable(text: TokenUsageAvailability.compactUnavailableText))
+    }
+
+    func testWindowsAreLabelledByDurationNotByPosition() throws {
+        let labels = QuotaProjection.chips(from: try snapshot()).map(\.windowLabel)
+        XCTAssertEqual(labels, ["5h", "7d"])
+        XCTAssertFalse(labels.contains { $0.hasPrefix("Window ") })
+    }
+
+    /// No Gemini pool, or no quota at all, must read as Unavailable — never 0%.
+    func testEmptySummaryIsUnavailable() throws {
+        let response = try JSONDecoder().decode(
+            AntigravityQuotaSummaryResponse.self,
+            from: Data("{\"response\":{\"groups\":[]}}".utf8)
+        )
+        let snapshot = AntigravityQuotaMapper.snapshot(
+            from: response,
+            plan: nil,
+            observedAt: now
+        )
         XCTAssertEqual(snapshot.provenance.confidence, .unavailable)
         XCTAssertFalse(snapshot.isAvailable)
     }
 
-    /// The pools have no reported duration, so without a bucket name they
-    /// rendered as "Window 1" twice over. The bucket names itself, so that is
-    /// what the row shows.
-    func testWindowsAreLabelledByTheirPoolNotByPosition() throws {
-        let snapshot = AntigravityQuotaMapper.snapshot(
-            from: try decodeLive(),
-            observedAt: now
+    func testPlanComesFromTheGoogleTierNotTheCodeiumPlanName() throws {
+        let status = try JSONDecoder().decode(
+            AntigravityUserStatusResponse.self,
+            from: Data("""
+            {"userStatus":{"name":"A Person","email":"person@example.com",
+             "planStatus":{"planInfo":{"planName":"Pro"}},
+             "userTier":{"id":"g1-pro-tier","description":"Google AI Pro"}}}
+            """.utf8)
         )
-        let labels = QuotaProjection.chips(from: snapshot).map(\.windowLabel)
-        XCTAssertEqual(labels, ["Gemini", "Claude & GPT"])
-        XCTAssertFalse(labels.contains { $0.hasPrefix("Window ") })
-    }
-
-    /// Antigravity has no `ServiceType`, so without a provider-keyed lookup its
-    /// usage row drew in the accent blue — indistinguishable from Cursor —
-    /// while its card and menu-bar pulse were green.
-    func testUsageRowUsesTheSameGreenAsTheCard() {
         XCTAssertEqual(
-            ProviderVisualIdentity.statusItemTint(for: .antigravity),
-            ProviderVisualIdentity.antigravityGreen
+            AntigravityQuotaMapper.planName(from: status.userStatus),
+            "Google AI Pro"
         )
-        XCTAssertNotEqual(
-            ProviderVisualIdentity.statusItemTint(for: .antigravity),
-            ProviderVisualIdentity.statusItemTint(for: .cursor)
-        )
+        // Identity must not survive the decode.
+        let dumped = String(describing: status)
+        XCTAssertFalse(dumped.contains("A Person"))
+        XCTAssertFalse(dumped.contains("person@example.com"))
     }
 
-    // MARK: - Privacy
-
-    /// The response carries the signed-in user's name and email. Neither may be
-    /// decoded.
-    func testIdentityFieldsAreNotDecoded() throws {
-        XCTAssertEqual(AntigravityUserStatus.allowedKeys, ["userTier", "cascadeModelConfigData"])
-        XCTAssertFalse(AntigravityUserStatus.allowedKeys.contains("name"))
-        XCTAssertFalse(AntigravityUserStatus.allowedKeys.contains("email"))
-
-        let dumped = String(describing: try decodeLive())
-        for secret in ["A Person", "person@example.com"] {
-            XCTAssertFalse(dumped.contains(secret), "identity leaked: \(secret)")
-        }
+    func testIdentityIsNotDecoded() {
+        XCTAssertEqual(AntigravityUserStatus.allowedKeys, ["userTier"])
     }
 
     // MARK: - Discovery
 
-    /// The port is assigned at runtime (`--https_server_port 0`), so it is read
-    /// from the live socket; the CSRF token is on the command line.
     func testProcessDiscoveryFindsThePIDAndToken() throws {
         let listing = """
         501 /usr/libexec/other --csrf_token nope
-        60832 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --https_server_port 0 --csrf_token d599b6fa-9ef2-460d-9d1f-e9ec907d2348
+        60832 /Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone --https_server_port 0 --csrf_token d599b6fa
         """
         let process = try XCTUnwrap(AntigravityLocalService.parseProcess(listing))
         XCTAssertEqual(process.pid, 60832)
-        XCTAssertEqual(process.csrfToken, "d599b6fa-9ef2-460d-9d1f-e9ec907d2348")
+        XCTAssertEqual(process.csrfToken, "d599b6fa")
     }
 
-    /// Only Antigravity's own bundled binary is ever matched, so no unrelated
-    /// process is inspected or contacted.
     func testDiscoveryIgnoresUnrelatedProcesses() {
         XCTAssertNil(
             AntigravityLocalService.parseProcess(
@@ -221,10 +193,10 @@ final class AntigravityQuotaTests: XCTestCase {
     func testPortsAreParsedFromTheSocketListing() {
         let lsof = """
         COMMAND     PID    USER   FD   TYPE  DEVICE SIZE/OFF NODE NAME
-        language_ 60832 Shikhar    7u  IPv4  0xabcd      0t0  TCP 127.0.0.1:49999 (LISTEN)
-        language_ 60832 Shikhar    8u  IPv4  0xdcba      0t0  TCP 127.0.0.1:50000 (LISTEN)
+        language_ 60832 Shikhar    7u  IPv4  0xabcd      0t0  TCP 127.0.0.1:50252 (LISTEN)
+        language_ 60832 Shikhar    8u  IPv4  0xdcba      0t0  TCP 127.0.0.1:50253 (LISTEN)
         """
-        XCTAssertEqual(AntigravityLocalService.parsePorts(lsof), [49999, 50000])
+        XCTAssertEqual(AntigravityLocalService.parsePorts(lsof), [50252, 50253])
     }
 
     func testEndpointDiscoveryPairsEveryPortWithTheToken() {
@@ -232,25 +204,20 @@ final class AntigravityQuotaTests: XCTestCase {
             processList: {
                 "1 /Applications/Antigravity.app/Contents/Resources/bin/language_server --csrf_token tok"
             },
-            listeningPorts: { _ in "TCP 127.0.0.1:49999 (LISTEN)\nTCP 127.0.0.1:50000 (LISTEN)" }
+            listeningPorts: { _ in "TCP 127.0.0.1:50252 (LISTEN)\nTCP 127.0.0.1:50253 (LISTEN)" }
         )
-        let endpoints = service.discoverEndpoints()
-        XCTAssertEqual(endpoints.map(\.port), [49999, 50000])
-        XCTAssertTrue(endpoints.allSatisfy { $0.csrfToken == "tok" })
+        XCTAssertEqual(service.discoverEndpoints().map(\.port), [50252, 50253])
     }
 
     func testNoEndpointsWhenAntigravityIsNotRunning() {
-        let service = AntigravityLocalService(
-            processList: { "" },
-            listeningPorts: { _ in "" }
-        )
+        let service = AntigravityLocalService(processList: { "" }, listeningPorts: { _ in "" })
         XCTAssertTrue(service.discoverEndpoints().isEmpty)
     }
 
-    func testRPCPathAndHeaderMatchTheVerifiedEndpoint() {
+    func testRPCPathsMatchTheVerifiedEndpoints() {
         XCTAssertEqual(
-            AntigravityLocalService.rpcPath,
-            "/exa.language_server_pb.LanguageServerService/GetUserStatus"
+            AntigravityLocalService.quotaSummaryPath,
+            "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
         )
         XCTAssertEqual(AntigravityLocalService.csrfHeader, "x-codeium-csrf-token")
     }

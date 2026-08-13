@@ -33,6 +33,9 @@ struct AntigravityLocalService: Sendable {
     let session: URLSession
 
     static let rpcPath = "/exa.language_server_pb.LanguageServerService/GetUserStatus"
+    /// The per-window quota split its own usage panel reads.
+    static let quotaSummaryPath =
+        "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
     static let csrfHeader = "x-codeium-csrf-token"
 
     init(
@@ -106,8 +109,21 @@ struct AntigravityLocalService: Sendable {
     /// answers this path, so each is tried in turn.
     func fetchQuotaSnapshot(at now: Date = Date()) async -> ProviderQuotaSnapshot? {
         for endpoint in discoverEndpoints() {
-            guard let response = await fetchUserStatus(from: endpoint) else { continue }
-            return AntigravityQuotaMapper.snapshot(from: response, observedAt: now)
+            guard let summary: AntigravityQuotaSummaryResponse = await post(
+                path: Self.quotaSummaryPath,
+                to: endpoint
+            ) else { continue }
+            // The plan name lives on the other RPC; without it the row simply
+            // shows no plan rather than a guessed one.
+            let status: AntigravityUserStatusResponse? = await post(
+                path: Self.rpcPath,
+                to: endpoint
+            )
+            return AntigravityQuotaMapper.snapshot(
+                from: summary,
+                plan: AntigravityQuotaMapper.planName(from: status?.userStatus),
+                observedAt: now
+            )
         }
         return nil
     }
@@ -115,7 +131,14 @@ struct AntigravityLocalService: Sendable {
     func fetchUserStatus(
         from endpoint: AntigravityServiceEndpoint
     ) async -> AntigravityUserStatusResponse? {
-        guard let url = URL(string: "https://127.0.0.1:\(endpoint.port)\(Self.rpcPath)") else {
+        await post(path: Self.rpcPath, to: endpoint)
+    }
+
+    private func post<T: Decodable>(
+        path: String,
+        to endpoint: AntigravityServiceEndpoint
+    ) async -> T? {
+        guard let url = URL(string: "https://127.0.0.1:\(endpoint.port)\(path)") else {
             return nil
         }
         var request = URLRequest(url: url, timeoutInterval: 5)
@@ -130,7 +153,7 @@ struct AntigravityLocalService: Sendable {
               (200...299).contains(http.statusCode) else {
             return nil
         }
-        return try? JSONDecoder().decode(AntigravityUserStatusResponse.self, from: data)
+        return try? JSONDecoder().decode(T.self, from: data)
     }
 
     // MARK: - Shell helpers

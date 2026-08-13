@@ -21,11 +21,9 @@ struct AntigravityUserStatusResponse: Decodable, Sendable {
 
 struct AntigravityUserStatus: Decodable, Sendable {
     let userTier: AntigravityUserTier?
-    let cascadeModelConfigData: AntigravityModelConfigData?
 
     enum CodingKeys: String, CodingKey {
         case userTier
-        case cascadeModelConfigData
     }
 
     /// Everything this type will read from `userStatus`. Deliberately excludes
@@ -49,60 +47,75 @@ struct AntigravityUserTier: Decodable, Sendable {
     }
 }
 
-struct AntigravityModelConfigData: Decodable, Sendable {
-    let clientModelConfigs: [AntigravityModelConfig]?
+// MARK: - RetrieveUserQuotaSummary
 
-    init(clientModelConfigs: [AntigravityModelConfig]? = nil) {
-        self.clientModelConfigs = clientModelConfigs
+/// Response of `RetrieveUserQuotaSummary`, the RPC Antigravity's own usage panel
+/// reads. Verified on 2026-08-14.
+///
+/// Unlike `GetUserStatus` — which reports a single fraction per model — this
+/// gives the real per-window split: each group carries a `weekly` and a `5h`
+/// bucket with its own `remainingFraction` and `resetTime`.
+struct AntigravityQuotaSummaryResponse: Decodable, Sendable {
+    let response: AntigravityQuotaSummary?
+}
+
+struct AntigravityQuotaSummary: Decodable, Sendable {
+    let groups: [AntigravityQuotaGroup]?
+
+    init(groups: [AntigravityQuotaGroup]? = nil) { self.groups = groups }
+}
+
+struct AntigravityQuotaGroup: Decodable, Sendable {
+    /// `Gemini Models` / `Claude and GPT models`.
+    let displayName: String?
+    let buckets: [AntigravityQuotaBucket]?
+
+    init(displayName: String? = nil, buckets: [AntigravityQuotaBucket]? = nil) {
+        self.displayName = displayName
+        self.buckets = buckets
+    }
+
+    /// The Gemini pool is the one AgentBar shows; the third-party pool is the
+    /// user's other editors and is deliberately not surfaced here.
+    var isGemini: Bool {
+        (displayName ?? "").lowercased().contains("gemini")
     }
 }
 
-struct AntigravityModelConfig: Decodable, Sendable {
-    let modelId: String?
-    let quotaInfo: AntigravityQuotaInfo?
-
-    init(modelId: String? = nil, quotaInfo: AntigravityQuotaInfo? = nil) {
-        self.modelId = modelId
-        self.quotaInfo = quotaInfo
-    }
-}
-
-/// The only two fields Antigravity reports for a quota. There is no token or
-/// request count, so AgentBar shows a percentage and a reset and invents no
-/// denominator.
-struct AntigravityQuotaInfo: Decodable, Sendable {
+struct AntigravityQuotaBucket: Decodable, Sendable {
+    /// `gemini-weekly`, `gemini-5h`, …
+    let bucketId: String?
+    /// `weekly` or `5h`.
+    let window: String?
     let remainingFraction: Double?
     let resetTime: String?
 
-    init(remainingFraction: Double? = nil, resetTime: String? = nil) {
+    init(
+        bucketId: String? = nil,
+        window: String? = nil,
+        remainingFraction: Double? = nil,
+        resetTime: String? = nil
+    ) {
+        self.bucketId = bucketId
+        self.window = window
         self.remainingFraction = remainingFraction
         self.resetTime = resetTime
     }
 
-    var resetDate: Date? {
-        resetTime.flatMap(DateUtils.parseISO8601)
-    }
-}
+    var resetDate: Date? { resetTime.flatMap(DateUtils.parseISO8601) }
 
-/// Antigravity meters two pools, which is exactly how its own usage panel
-/// groups them: "Gemini Models" and "Claude and GPT models". Verified on
-/// 2026-08-14 — the eleven Gemini models shared one `remainingFraction` and
-/// reset, and the three Claude/GPT models shared another.
-enum AntigravityModelFamily: String, Hashable, Sendable, CaseIterable {
-    case gemini
-    case claudeAndGPT
-
-    var displayName: String {
-        switch self {
-        case .gemini: "Gemini"
-        case .claudeAndGPT: "Claude & GPT"
+    /// Mapped onto the durations AgentBar already labels, so these rows read
+    /// `5h` and `7d` exactly like every other provider's.
+    var durationMinutes: Int64? {
+        switch window?.lowercased() {
+        case "5h": return 300
+        case "weekly": return 7 * 24 * 60
+        default: return nil
         }
     }
 
-    /// Bucket id used by the quota snapshot.
-    var bucketID: String { rawValue }
-
-    static func family(forModelID modelID: String) -> AntigravityModelFamily {
-        modelID.lowercased().hasPrefix("gemini") ? .gemini : .claudeAndGPT
+    /// `5h` sorts above `weekly`, matching the other multi-window providers.
+    var sortOrder: Int {
+        window?.lowercased() == "5h" ? 0 : 1
     }
 }

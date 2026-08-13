@@ -224,7 +224,8 @@ enum QuotaProjection {
                         // window, which is exactly what the slot must disclose.
                         unit: window.amount?.unit.usageUnit ?? .percent,
                         used: window.amount?.used ?? 0,
-                        total: window.amount?.total ?? 0
+                        total: window.amount?.total ?? 0,
+                        provider: snapshot.provider
                     )
                 )
             }
