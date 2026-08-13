@@ -255,3 +255,62 @@ final class AntigravityQuotaTests: XCTestCase {
         XCTAssertEqual(AntigravityLocalService.csrfHeader, "x-codeium-csrf-token")
     }
 }
+
+import AppKit
+import SwiftUI
+
+/// The window-label column was a fixed 30pt, sized for `5h`/`7d`. Once
+/// Antigravity started naming its pools, `Gemini` wrapped to two lines and
+/// `Claude & GPT` to three inside that width.
+@MainActor
+final class AntigravityRowLayoutTests: XCTestCase {
+
+    private func rowHeight(forLabel label: String) -> CGFloat {
+        let chip = QuotaChip(
+            id: "antigravity.\(label)",
+            provider: .antigravity,
+            bucketName: label,
+            windowLabel: label,
+            usedPercent: 0,
+            amountLabel: nil,
+            resetsAt: Date().addingTimeInterval(3_600),
+            confidence: .exact,
+            provenanceDescription: "Exact · antigravity.local-service",
+            tokenUsage: .notTokenBased,
+            amountSlot: .empty
+        )
+        let view = ProviderQuotaDetailRow(
+            snapshot: ProviderQuotaSnapshot(
+                provider: .antigravity,
+                buckets: [
+                    QuotaBucket(
+                        id: label,
+                        displayName: label,
+                        primary: QuotaWindow(usedPercent: chip.usedPercent, resetsAt: chip.resetsAt)
+                    )
+                ],
+                plan: "Google AI Pro",
+                provenance: QuotaProvenance(confidence: .exact, integration: .antigravityLocalService),
+                observedAt: Date()
+            ),
+            now: Date()
+        )
+        let host = NSHostingView(rootView: AnyView(view.frame(width: 398)))
+        host.layoutSubtreeIfNeeded()
+        return host.fittingSize.height
+    }
+
+    /// A named pool must occupy exactly as much vertical space as a short
+    /// duration label — i.e. one line.
+    func testNamedPoolsRenderOnOneLine() {
+        let baseline = rowHeight(forLabel: "5h")
+        for label in ["Gemini", "Claude & GPT"] {
+            XCTAssertEqual(
+                rowHeight(forLabel: label),
+                baseline,
+                accuracy: 1,
+                "\(label) should not wrap"
+            )
+        }
+    }
+}

@@ -2,6 +2,12 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 112: Window labels fit on one line
+- **Root cause**: the window-label column in `ProviderQuotaMetricRow` was a fixed `frame(width: 30)`, which is exactly what `5h` and `7d` need and all it ever held. Once Antigravity started naming its pools, `Gemini` wrapped to two lines and `Claude & GPT` to three inside that width.
+- **Floor, not cap**: the label is now `lineLimit(1)` + `fixedSize(horizontal:)` inside `frame(minWidth: 30)`, so the short duration labels still align across rows while a named pool takes the room it needs. The amount slot's own 96pt minimum and the trailing percentage are unchanged, so the rest of the row grid is unaffected.
+- **Test verified against the bug**: `AntigravityRowLayoutTests` renders the row through `NSHostingView` and asserts a named pool occupies the same height as `5h`. It was checked by restoring the old fixed width and confirming the test fails, so it is not passing vacuously.
+- All 689 tests passing (2 intentional skips); unsigned Release build succeeded and was reinstalled to `~/Applications`.
+
 ## Iteration 111: Real Antigravity window labels, one green everywhere, Copilot removed
 - **"Window 1" replaced by the pool it names**: `QuotaProjection` labelled a window `window.durationLabel ?? "Window \(index + 1)"`. Antigravity reports no window length, so both of its pools rendered as "Window 1". The label now falls back to the bucket's own `displayName` first — `Gemini` and `Claude & GPT` — and the positional form survives only for a bucket that names neither.
 - **One Antigravity green everywhere**: `ProviderQuotaDetailRow` coloured its dot from `ServiceType.darkColor`, and Antigravity has no `ServiceType`, so it fell through to the accent blue — identical to Cursor — while its card and menu-bar pulse were green. The row now resolves `ProviderVisualIdentity.statusItemTint(for:)` first, falling back to the legacy palette and only then to the accent. This is the same class of bug as the Cursor green-vs-slate mismatch in Iteration 107; the provider-keyed lookup now fixes it for every future provider too.

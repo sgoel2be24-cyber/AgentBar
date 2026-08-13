@@ -571,10 +571,18 @@ private struct ProviderQuotaMetricRow: View {
 
     var body: some View {
         HStack {
+            // 30pt fits `5h`/`7d`, which is all this column ever held until a
+            // provider started naming its windows — `Gemini` and `Claude & GPT`
+            // wrapped to two and three lines inside it. The width is now a
+            // floor rather than a cap, so the short duration labels still line
+            // up across rows while a named pool gets the room it needs on one
+            // line.
             Text(chip.windowLabel)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 30, alignment: .leading)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 30, alignment: .leading)
             // The truthful percentage always prints at the trailing edge; this
             // slot carries the counts, or an honest note that there are none.
             UsageAmountSlotView(
