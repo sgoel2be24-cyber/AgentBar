@@ -68,6 +68,10 @@
 		DC000000000000000000044E /* AntigravitySessionMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000044E /* AntigravitySessionMapper.swift */; };
 		DC000000000000000000044F /* AntigravityActivityObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000044F /* AntigravityActivityObserver.swift */; };
 		DC0000000000000000001110 /* AntigravityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000001110 /* AntigravityTests.swift */; };
+		DD00000000000000000004B1 /* AntigravityUsageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD00000000000000000004B1 /* AntigravityUsageModels.swift */; };
+		DD00000000000000000004B2 /* AntigravityQuotaMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD00000000000000000004B2 /* AntigravityQuotaMapper.swift */; };
+		DD00000000000000000004B3 /* AntigravityLocalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD00000000000000000004B3 /* AntigravityLocalService.swift */; };
+		DD0000000000000000001210 /* AntigravityQuotaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0000000000000000001210 /* AntigravityQuotaTests.swift */; };
 		D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* CodexAppServerMapper.swift */; };
 		D10000000000000000000006 /* CodexAppServerObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* CodexAppServerObserver.swift */; };
 		D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* CodexAppServerMapperTests.swift */; };
@@ -233,6 +237,10 @@
 		CC000000000000000000044E /* AntigravitySessionMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravitySessionMapper.swift; sourceTree = "<group>"; };
 		CC000000000000000000044F /* AntigravityActivityObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityActivityObserver.swift; sourceTree = "<group>"; };
 		CC0000000000000000001110 /* AntigravityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityTests.swift; sourceTree = "<group>"; };
+		CD00000000000000000004B1 /* AntigravityUsageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityUsageModels.swift; sourceTree = "<group>"; };
+		CD00000000000000000004B2 /* AntigravityQuotaMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityQuotaMapper.swift; sourceTree = "<group>"; };
+		CD00000000000000000004B3 /* AntigravityLocalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityLocalService.swift; sourceTree = "<group>"; };
+		CD0000000000000000001210 /* AntigravityQuotaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityQuotaTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* CodexAppServerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapper.swift; sourceTree = "<group>"; };
 		C10000000000000000000006 /* CodexAppServerObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerObserver.swift; sourceTree = "<group>"; };
 		C10000000000000000000007 /* CodexAppServerMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapperTests.swift; sourceTree = "<group>"; };
@@ -418,6 +426,9 @@
 			children = (
 				CC000000000000000000044D /* AntigravityConversationReader.swift */,
 				CC000000000000000000044E /* AntigravitySessionMapper.swift */,
+				CD00000000000000000004B1 /* AntigravityUsageModels.swift */,
+				CD00000000000000000004B2 /* AntigravityQuotaMapper.swift */,
+				CD00000000000000000004B3 /* AntigravityLocalService.swift */,
 			);
 			path = Antigravity;
 			sourceTree = "<group>";
@@ -628,6 +639,7 @@
 		F46F14D7729B5E5B8B2C3422 /* AgentBarTests */ = {
 			isa = PBXGroup;
 			children = (
+				CD0000000000000000001210 /* AntigravityQuotaTests.swift */,
 				CC0000000000000000001110 /* AntigravityTests.swift */,
 				CB0000000000000000001040 /* AgentActivityTrackerTests.swift */,
 				CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */,
@@ -821,6 +833,7 @@
 				3EE38AF1E8FFB7BF1329041C /* ClaudeUsageProviderTests.swift in Sources */,
 				FCE5028EE8EE278731C8DA7E /* CodexNotifyEventDetectorTests.swift in Sources */,
 				D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */,
+				DD0000000000000000001210 /* AntigravityQuotaTests.swift in Sources */,
 				DC0000000000000000001110 /* AntigravityTests.swift in Sources */,
 				DB0000000000000000001040 /* AgentActivityTrackerTests.swift in Sources */,
 				DB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift in Sources */,
@@ -903,6 +916,9 @@
 				8D605A7D5A16AE0686002B22 /* CodexNotifyEventDetector.swift in Sources */,
 				D10000000000000000000003 /* CodexAppServerClient.swift in Sources */,
 				D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */,
+				DD00000000000000000004B1 /* AntigravityUsageModels.swift in Sources */,
+				DD00000000000000000004B2 /* AntigravityQuotaMapper.swift in Sources */,
+				DD00000000000000000004B3 /* AntigravityLocalService.swift in Sources */,
 				DC000000000000000000044D /* AntigravityConversationReader.swift in Sources */,
 				DC000000000000000000044E /* AntigravitySessionMapper.swift in Sources */,
 				DC000000000000000000044F /* AntigravityActivityObserver.swift in Sources */,

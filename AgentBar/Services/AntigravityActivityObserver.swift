@@ -16,16 +16,23 @@ enum AntigravityObserverSettings {
 final class AntigravityActivityObserver {
     private let coordinator: AgentBarStateCoordinator
     private let scanner: AntigravityActivityScanner
+    private let service: AntigravityLocalService
     private var monitoringTask: Task<Void, Never>?
+    private var lastQuotaRefreshAt = Date.distantPast
 
     static let pollInterval = Duration.seconds(2)
+    /// The RPC shells out for discovery, so it runs far less often than the
+    /// local conversation read.
+    static let quotaRefreshInterval: TimeInterval = 120
 
     init(
         coordinator: AgentBarStateCoordinator,
-        scanner: AntigravityActivityScanner = AntigravityActivityScanner()
+        scanner: AntigravityActivityScanner = AntigravityActivityScanner(),
+        service: AntigravityLocalService = AntigravityLocalService()
     ) {
         self.coordinator = coordinator
         self.scanner = scanner
+        self.service = service
     }
 
     func start() {
@@ -33,10 +40,7 @@ final class AntigravityActivityObserver {
         monitoringTask = Task { [weak self] in
             guard let self else { return }
             while !Task.isCancelled {
-                let events = await scanner.scan(at: Date())
-                if !events.isEmpty {
-                    await coordinator.ingest(events)
-                }
+                await pollOnce()
                 try? await Task.sleep(for: Self.pollInterval)
             }
         }
@@ -48,10 +52,36 @@ final class AntigravityActivityObserver {
     }
 
     func refreshNow() async {
-        let events = await scanner.scan(at: Date())
+        await pollOnce(forceQuota: true)
+    }
+
+    private func pollOnce(forceQuota: Bool = false) async {
+        let now = Date()
+        let events = await scanner.scan(at: now)
         if !events.isEmpty {
             await coordinator.ingest(events)
         }
+
+        guard forceQuota
+            || now.timeIntervalSince(lastQuotaRefreshAt) >= Self.quotaRefreshInterval else {
+            return
+        }
+        lastQuotaRefreshAt = now
+
+        // Silent on failure: Antigravity simply may not be running, and a
+        // missing snapshot is not something the user can act on.
+        guard let snapshot = await service.fetchQuotaSnapshot(at: now) else { return }
+        await coordinator.ingest(
+            AgentEvent(
+                id: EventID(
+                    "\(IntegrationID.antigravityLocalService.rawValue).quota."
+                        + String(Int64(now.timeIntervalSince1970))
+                ),
+                integration: .antigravityLocalService,
+                occurredAt: now,
+                payload: .quotaObserved(snapshot)
+            )
+        )
     }
 }
 

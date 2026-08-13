@@ -122,6 +122,8 @@ struct IntegrationID: RawRepresentable, Hashable, Sendable, Codable {
     static let buzzLocalAgents = IntegrationID("buzz.local-agents")
     /// Antigravity's local conversation databases, read content-blind.
     static let antigravityLocalSession = IntegrationID("antigravity.local-session")
+    /// Antigravity's loopback language-server RPC, which reports quota.
+    static let antigravityLocalService = IntegrationID("antigravity.local-service")
 
     /// The pre-migration `UsageProviderProtocol` pipeline, projected into the new
     /// quota contracts by ``QuotaProjection``.
