@@ -137,14 +137,12 @@
 		8D783D75FE09CB5A1ACADFC8 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 385332CCF14C0EA15933B029 /* SettingsView.swift */; };
 		9DC2B404324BD567B132E936 /* AgentNotifyNotificationServiceBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDF378ACF185BFE62C0714CB /* AgentNotifyNotificationServiceBehaviorTests.swift */; };
 		9F715218F083553B1EB11F19 /* ServiceType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0283BADCA6CA0E39D3048DED /* ServiceType.swift */; };
-		9FA537772F4F3CC5B45A746E /* CopilotUsageProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AEF729EA116BEFCD2ACFBBB /* CopilotUsageProvider.swift */; };
 		AB6333F999691631FD87956E /* GeminiUsageProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6992AA8505D71EC3A51E135A /* GeminiUsageProvider.swift */; };
 		AE14A083E789364044DDDBB4 /* SoundPackViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D063BCD6702BDBAC26821BE /* SoundPackViewModel.swift */; };
 		B0B409FBDD0FA8087C54774D /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = F17BA952C208A2A34C428D88 /* libsqlite3.tbd */; };
 		B6914F1BDBD0282CF2FBA0E3 /* AgentNotifyEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55A8959B82D8511470A7DBFC /* AgentNotifyEvent.swift */; };
 		B76250CE8900A1026B63AB92 /* AgentBarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8259B8727B73CB3C81B552FC /* AgentBarApp.swift */; };
 		B80C752B92E86365DAFCA9A7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9DEB166D42438C7DCE3A222A /* Assets.xcassets */; };
-		B8E80F1E142B0D7458A44A4E /* CopilotUsageProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0A93A21D3C3B9F178B46F77 /* CopilotUsageProviderTests.swift */; };
 		B8FF8D7D8105CBE92285C850 /* CESPPackDownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C4B04E2D4C1BA29F06BBE4 /* CESPPackDownloadService.swift */; };
 		BB4C876DC60413BD889A0A80 /* UsageHistoryTabViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E54156BAF564213188AF9978 /* UsageHistoryTabViewTests.swift */; };
 		BDC8AD8D2434ED37CF98B8D4 /* NotifySocketListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D5E3DC0E6D1633377C0B57D /* NotifySocketListener.swift */; };
@@ -302,10 +300,8 @@
 		8C697943A1B786CCC3DD560F /* AgentBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AgentBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8D063BCD6702BDBAC26821BE /* SoundPackViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundPackViewModel.swift; sourceTree = "<group>"; };
 		90DC40343CBC437D0FBF6768 /* UserDefaultsExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsExtensions.swift; sourceTree = "<group>"; };
-		9AEF729EA116BEFCD2ACFBBB /* CopilotUsageProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopilotUsageProvider.swift; sourceTree = "<group>"; };
 		9D7FF1A22E962E8BDB20FE18 /* DateUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateUtils.swift; sourceTree = "<group>"; };
 		9DEB166D42438C7DCE3A222A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A0A93A21D3C3B9F178B46F77 /* CopilotUsageProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CopilotUsageProviderTests.swift; sourceTree = "<group>"; };
 		A4ADF31265D7CBDAC1A8DBF7 /* CESPRegistryPackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CESPRegistryPackTests.swift; sourceTree = "<group>"; };
 		A993FA9B6D634CC62C5AEEDA /* PopoverControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverControllerTests.swift; sourceTree = "<group>"; };
 		AC18E21D095D18251F7E9DBB /* CodexUsageProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexUsageProviderTests.swift; sourceTree = "<group>"; };
@@ -508,7 +504,6 @@
 				5B7EEA37A7EFFF2C3A0B4A1B /* ClaudeUsageProvider.swift */,
 				AE3ED42D28F4B85660CCC365 /* CodexNotifyEventDetector.swift */,
 				DE6153FAE83E41E3CB6D7906 /* CodexUsageProvider.swift */,
-				9AEF729EA116BEFCD2ACFBBB /* CopilotUsageProvider.swift */,
 				C8CE2D6F4A6ABDA2B44C2DEB /* CursorUsageProvider.swift */,
 				6992AA8505D71EC3A51E135A /* GeminiUsageProvider.swift */,
 				6C5EA30148527620F8F736B8 /* UsageProviderProtocol.swift */,
@@ -675,7 +670,6 @@
 				C10000000000000000000007 /* CodexAppServerMapperTests.swift */,
 				C20000000000000000000005 /* CodexHookBridgeTests.swift */,
 				AC18E21D095D18251F7E9DBB /* CodexUsageProviderTests.swift */,
-				A0A93A21D3C3B9F178B46F77 /* CopilotUsageProviderTests.swift */,
 				1AC6B625FC95A01761E9033B /* CursorUsageProviderTests.swift */,
 				04C1E41FDB05FE948BD0482C /* DateUtilsTests.swift */,
 				46C159E0C80DB514BBF986E6 /* DetailPopoverViewTests.swift */,
@@ -850,7 +844,6 @@
 				DA00000000000000000003BA /* CursorPlanMappingTests.swift in Sources */,
 				D20000000000000000000005 /* CodexHookBridgeTests.swift in Sources */,
 				F1AD3836030930D7C0009875 /* CodexUsageProviderTests.swift in Sources */,
-				B8E80F1E142B0D7458A44A4E /* CopilotUsageProviderTests.swift in Sources */,
 				52F84DDD177A2422B54BF7F0 /* CursorUsageProviderTests.swift in Sources */,
 				38CE09D9014E986F75D0B8AA /* DateUtilsTests.swift in Sources */,
 				F170BA5EC5D011596BD52DCF /* DetailPopoverViewTests.swift in Sources */,
@@ -943,7 +936,6 @@
 				D20000000000000000000002 /* CodexHookEventMapper.swift in Sources */,
 				D10000000000000000000004 /* CodexRuntimeDiscovery.swift in Sources */,
 				0DC20BA6DAA4B12BD92BC7B1 /* CodexUsageProvider.swift in Sources */,
-				9FA537772F4F3CC5B45A746E /* CopilotUsageProvider.swift in Sources */,
 				3DC8AC0C7189CC2E326C6EB3 /* CursorUsageProvider.swift in Sources */,
 				E5AE5B034887BAECCFCD7233 /* DateUtils.swift in Sources */,
 				16963C83D91BAA228B350A7C /* DetailPopoverView.swift in Sources */,

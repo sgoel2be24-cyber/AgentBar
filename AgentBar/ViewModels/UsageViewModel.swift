@@ -8,7 +8,7 @@ final class UsageViewModel: ObservableObject {
     @Published var isLoading: Bool = false
 
     private static let serviceOrder: [ServiceType] = [
-        .claude, .codex, .gemini, .copilot, .cursor, .opencode, .zai
+        .claude, .codex, .gemini, .cursor, .opencode, .zai
     ]
 
     private var providers: [any UsageProviderProtocol]
@@ -202,9 +202,6 @@ final class UsageViewModel: ObservableObject {
             ))
         }
 
-        if isEnabled("copilotEnabled", in: defaults) {
-            providers.append(CopilotUsageProvider())
-        }
 
         if isEnabled("cursorEnabled", in: defaults) {
             providers.append(CursorUsageProvider(

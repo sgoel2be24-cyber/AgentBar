@@ -215,14 +215,7 @@ final class UsageViewModelTests: XCTestCase {
         XCTAssertEqual(ClaudePlan.max20x.rawValue, "Max 20x")
     }
 
-    func testCopilotCapitalizedPlanName() {
-        XCTAssertEqual(CopilotUsageProvider.capitalizedPlanName("pro"), "Pro")
-        XCTAssertEqual(CopilotUsageProvider.capitalizedPlanName("business"), "Business")
-        XCTAssertEqual(CopilotUsageProvider.capitalizedPlanName("enterprise"), "Enterprise")
-        XCTAssertEqual(CopilotUsageProvider.capitalizedPlanName(""), "")
-    }
-
-    func testZaiCapitalizedPlanName() {
+func testZaiCapitalizedPlanName() {
         XCTAssertEqual(ZaiUsageProvider.capitalizedPlanName("max"), "Max")
         XCTAssertEqual(ZaiUsageProvider.capitalizedPlanName("pro"), "Pro")
         XCTAssertEqual(ZaiUsageProvider.capitalizedPlanName(""), "")

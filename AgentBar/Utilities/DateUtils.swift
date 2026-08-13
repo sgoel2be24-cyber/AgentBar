@@ -28,4 +28,16 @@ enum DateUtils {
         microsecondFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXXXX"
         return microsecondFormatter.date(from: string)
     }
+    /// Start of the next calendar month in UTC. Used by the monthly-window
+    /// providers; previously lived on the Copilot provider, which is gone.
+    static func firstOfNextMonthUTC(relativeTo now: Date = Date()) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let components = calendar.dateComponents([.year, .month], from: now)
+        guard let startOfMonth = calendar.date(from: components),
+              let nextMonth = calendar.date(byAdding: .month, value: 1, to: startOfMonth) else {
+            return now
+        }
+        return nextMonth
+    }
 }

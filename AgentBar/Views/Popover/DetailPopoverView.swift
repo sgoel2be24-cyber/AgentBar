@@ -189,7 +189,7 @@ struct DetailPopoverView: View {
     }
 
     static func sortedForDisplay(_ usageData: [UsageData]) -> [UsageData] {
-        let serviceOrder: [ServiceType] = [.claude, .codex, .gemini, .copilot, .cursor, .opencode, .zai]
+        let serviceOrder: [ServiceType] = [.claude, .codex, .gemini, .cursor, .opencode, .zai]
         return usageData.sorted { lhs, rhs in
             let lhsScore = max(lhs.fiveHourUsage.percentage, lhs.weeklyUsage?.percentage ?? 0)
             let rhsScore = max(rhs.fiveHourUsage.percentage, rhs.weeklyUsage?.percentage ?? 0)
@@ -485,8 +485,16 @@ struct ProviderQuotaDetailRow: View {
         snapshot.provider.serviceType
     }
 
+    /// The provider's branded colour, falling back to the legacy per-service
+    /// palette and only then to the accent.
+    ///
+    /// Antigravity has no `ServiceType`, so without this it rendered in the
+    /// accent blue — indistinguishable from Cursor — while its card and
+    /// menu-bar pulse were green.
     private var providerColor: Color {
-        service?.darkColor ?? .accentColor
+        ProviderVisualIdentity.statusItemTint(for: snapshot.provider)
+            ?? service?.darkColor
+            ?? .accentColor
     }
 
     var body: some View {

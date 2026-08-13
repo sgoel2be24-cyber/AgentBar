@@ -98,7 +98,7 @@ final class CursorUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         }
 
         let resetTime = summary.billingCycleEnd.flatMap(DateUtils.parseISO8601)
-            ?? CopilotUsageProvider.firstOfNextMonthUTC()
+            ?? DateUtils.firstOfNextMonthUTC()
 
         // An unreported or unlimited allowance leaves the total at zero, which
         // the row renders as "no total" rather than as an invented denominator.
@@ -217,7 +217,7 @@ final class CursorUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         if let startStr = usageResponse.startOfMonth {
             resetTime = Self.parseStartOfMonthReset(startStr)
         } else {
-            resetTime = CopilotUsageProvider.firstOfNextMonthUTC()
+            resetTime = DateUtils.firstOfNextMonthUTC()
         }
 
         let metric = UsageMetric(

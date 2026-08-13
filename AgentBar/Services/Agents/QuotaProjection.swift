@@ -204,7 +204,14 @@ enum QuotaProjection {
                     id: "\(snapshot.provider.rawValue).\(bucket.id).\(position)",
                     provider: snapshot.provider,
                     bucketName: bucket.displayName,
-                    windowLabel: window.durationLabel ?? "Window \(index + 1)",
+                    // A provider that reports no window length but does name
+                    // its bucket (Antigravity meters "Gemini" and "Claude &
+                    // GPT" pools with no duration) should show that name. The
+                    // positional "Window 1" is the last resort, and only for a
+                    // bucket that names neither.
+                    windowLabel: window.durationLabel
+                        ?? bucket.displayName
+                        ?? "Window \(index + 1)",
                     usedPercent: window.usedPercent,
                     amountLabel: amountLabel(for: window.amount),
                     resetsAt: window.resetsAt,

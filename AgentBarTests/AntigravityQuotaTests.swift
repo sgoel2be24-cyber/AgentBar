@@ -151,6 +151,33 @@ final class AntigravityQuotaTests: XCTestCase {
         XCTAssertFalse(snapshot.isAvailable)
     }
 
+    /// The pools have no reported duration, so without a bucket name they
+    /// rendered as "Window 1" twice over. The bucket names itself, so that is
+    /// what the row shows.
+    func testWindowsAreLabelledByTheirPoolNotByPosition() throws {
+        let snapshot = AntigravityQuotaMapper.snapshot(
+            from: try decodeLive(),
+            observedAt: now
+        )
+        let labels = QuotaProjection.chips(from: snapshot).map(\.windowLabel)
+        XCTAssertEqual(labels, ["Gemini", "Claude & GPT"])
+        XCTAssertFalse(labels.contains { $0.hasPrefix("Window ") })
+    }
+
+    /// Antigravity has no `ServiceType`, so without a provider-keyed lookup its
+    /// usage row drew in the accent blue — indistinguishable from Cursor —
+    /// while its card and menu-bar pulse were green.
+    func testUsageRowUsesTheSameGreenAsTheCard() {
+        XCTAssertEqual(
+            ProviderVisualIdentity.statusItemTint(for: .antigravity),
+            ProviderVisualIdentity.antigravityGreen
+        )
+        XCTAssertNotEqual(
+            ProviderVisualIdentity.statusItemTint(for: .antigravity),
+            ProviderVisualIdentity.statusItemTint(for: .cursor)
+        )
+    }
+
     // MARK: - Privacy
 
     /// The response carries the signed-in user's name and email. Neither may be

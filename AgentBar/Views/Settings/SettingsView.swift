@@ -35,8 +35,6 @@ struct SettingsView: View {
     @AppStorage("geminiEnabled") private var geminiEnabled = true
     @AppStorage("geminiDailyLimit") private var geminiDailyLimit: Double = 1_000
 
-    @AppStorage("copilotEnabled") private var copilotEnabled = true
-    @AppStorage(CopilotCredentialSettings.manualPATEnabledKey) private var copilotManualPATEnabled = false
 
     @AppStorage("cursorEnabled") private var cursorEnabled = true
     @AppStorage("cursorPlan") private var cursorPlan: String = CursorPlan.pro.rawValue
@@ -57,8 +55,6 @@ struct SettingsView: View {
     #endif
     @State private var showingAgentSourcesHelp = false
     @State private var showingCodexHookSetup = false
-    @State private var copilotPAT: String = ""
-    @State private var hasSavedCopilotPAT = false
     @State private var zaiAPIKey: String = ""
     @State private var hasSavedZaiAPIKey = false
     @State private var hookConfigurationStatus: AgentHookConfigurationStatus = .unknown
@@ -99,7 +95,6 @@ struct SettingsView: View {
             migrateLegacyClaudePlanIfNeeded()
             migrateLegacyCursorPlanIfNeeded()
             sanitizeNotificationSoundModeIfNeeded()
-            migrateLegacyCopilotManualPATIfNeeded()
             loadAPIKeys()
             refreshHookConfigurationStatus()
             refreshClaudeHookReadiness()
@@ -297,39 +292,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("GitHub Copilot") {
-                Toggle("Enabled", isOn: $copilotEnabled)
-                    .onChange(of: copilotEnabled) { _ in
-                        notifyLimitsChanged()
-                    }
-                Text("Plan is auto-detected from GitHub API. Token is auto-read from gh CLI (gh auth token).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                DisclosureGroup("Manual PAT (optional fallback)") {
-                    if hasSavedCopilotPAT {
-                        Text("A manual PAT is already saved in Keychain")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack {
-                        SecureField("ghp_...", text: $copilotPAT)
-                            .frame(width: 200)
-                        Button("Save") {
-                            if saveCopilotPAT() {
-                                notifyLimitsChanged()
-                            }
-                        }
-                        .disabled(!Self.canSaveToken(copilotPAT))
-                    }
-                    Text("Only needed if gh CLI is not installed")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .font(.caption)
-            }
-
-            Section("Cursor") {
+Section("Cursor") {
                 Toggle("Enabled", isOn: $cursorEnabled)
                     .onChange(of: cursorEnabled) { _ in
                         notifyLimitsChanged()
@@ -753,21 +716,6 @@ struct SettingsView: View {
     #endif
 
     @discardableResult
-    private func saveCopilotPAT() -> Bool {
-        let outcome = saveTokenWithUIState(
-            copilotPAT,
-            account: ServiceType.copilot.keychainAccount,
-            hasSavedToken: hasSavedCopilotPAT
-        )
-        hasSavedCopilotPAT = outcome.hasSavedToken
-        if outcome.didSave {
-            copilotManualPATEnabled = true
-        }
-        copilotPAT = outcome.tokenFieldValue
-        return outcome.didSave
-    }
-
-    @discardableResult
     private func saveZaiAPIKey() -> Bool {
         let outcome = saveTokenWithUIState(
             zaiAPIKey,
@@ -824,19 +772,9 @@ struct SettingsView: View {
         notificationSoundMode = NotificationSoundMode.system.rawValue
     }
 
-    private func migrateLegacyCopilotManualPATIfNeeded() {
-        CopilotCredentialSettings.migrateLegacyManualPATIfNeeded(in: .standard)
-        copilotManualPATEnabled = CopilotCredentialSettings.isManualPATEnabled(in: .standard)
-    }
 
     private func loadAPIKeys() {
-        if copilotManualPATEnabled {
-            hasSavedCopilotPAT = KeychainManager.load(account: ServiceType.copilot.keychainAccount) != nil
-        } else {
-            hasSavedCopilotPAT = false
-        }
         hasSavedZaiAPIKey = KeychainManager.load(account: ServiceType.zai.keychainAccount) != nil
-        copilotPAT = ""
         zaiAPIKey = ""
     }
 
