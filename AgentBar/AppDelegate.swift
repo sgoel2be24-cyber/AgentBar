@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator: agentCoordinator
     )
     private lazy var buzzObserver = BuzzAgentObserver(coordinator: agentCoordinator)
+    private lazy var antigravityObserver = AntigravityActivityObserver(
+        coordinator: agentCoordinator
+    )
     private lazy var codexHookController = CodexHookBridgeController(coordinator: agentCoordinator)
     private lazy var codexHookServer: CodexHookBridgeServer = {
         let controller = codexHookController
@@ -68,6 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if BuzzObserverSettings.isEnabled() {
                 buzzObserver.start()
             }
+            if AntigravityObserverSettings.isEnabled() {
+                antigravityObserver.start()
+            }
             configureCodexObserverDefaultIfNeeded()
             observeIntegrationSettings()
             syncCodexObserverState()
@@ -110,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         desktopActivityObserver.stop()
         cursorObserver.stop()
         buzzObserver.stop()
+        antigravityObserver.stop()
         agentCoordinator.stopMaintenance()
         codexHookServer.stop()
         claudeHookServer.stop()
@@ -128,7 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             codexObserver,
             desktopActivityObserver,
             cursorObserver,
-            buzzObserver
+            buzzObserver,
+            antigravityObserver
         ])
     }
 
@@ -149,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.syncCodexObserverState()
                 self?.syncCursorObserverState()
                 self?.syncBuzzObserverState()
+                self?.syncAntigravityObserverState()
             }
         }
     }
@@ -176,6 +185,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             buzzObserver.start()
         } else {
             buzzObserver.stop()
+        }
+    }
+
+    private func syncAntigravityObserverState() {
+        if AntigravityObserverSettings.isEnabled() {
+            antigravityObserver.start()
+        } else {
+            antigravityObserver.stop()
         }
     }
 

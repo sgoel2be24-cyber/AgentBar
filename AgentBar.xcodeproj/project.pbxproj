@@ -62,8 +62,12 @@
 		DB00000000000000000003EC /* BuzzAgentObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EC /* BuzzAgentObserver.swift */; };
 		DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001010 /* BuzzAgentTests.swift */; };
 		DB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */; };
-		DB0000000000000000001030 /* CursorActivityTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001030 /* CursorActivityTracker.swift */; };
-		DB0000000000000000001040 /* CursorActivityTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001040 /* CursorActivityTrackerTests.swift */; };
+		DB0000000000000000001030 /* AgentActivityTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001030 /* AgentActivityTracker.swift */; };
+		DB0000000000000000001040 /* AgentActivityTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001040 /* AgentActivityTrackerTests.swift */; };
+		DC000000000000000000044D /* AntigravityConversationReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000044D /* AntigravityConversationReader.swift */; };
+		DC000000000000000000044E /* AntigravitySessionMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000044E /* AntigravitySessionMapper.swift */; };
+		DC000000000000000000044F /* AntigravityActivityObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000044F /* AntigravityActivityObserver.swift */; };
+		DC0000000000000000001110 /* AntigravityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000001110 /* AntigravityTests.swift */; };
 		D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* CodexAppServerMapper.swift */; };
 		D10000000000000000000006 /* CodexAppServerObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* CodexAppServerObserver.swift */; };
 		D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* CodexAppServerMapperTests.swift */; };
@@ -223,8 +227,12 @@
 		CB00000000000000000003EC /* BuzzAgentObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentObserver.swift; sourceTree = "<group>"; };
 		CB0000000000000000001010 /* BuzzAgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentTests.swift; sourceTree = "<group>"; };
 		CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStartIsNotWorkingTests.swift; sourceTree = "<group>"; };
-		CB0000000000000000001030 /* CursorActivityTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorActivityTracker.swift; sourceTree = "<group>"; };
-		CB0000000000000000001040 /* CursorActivityTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorActivityTrackerTests.swift; sourceTree = "<group>"; };
+		CB0000000000000000001030 /* AgentActivityTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agents/AgentActivityTracker.swift; sourceTree = "<group>"; };
+		CB0000000000000000001040 /* AgentActivityTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivityTrackerTests.swift; sourceTree = "<group>"; };
+		CC000000000000000000044D /* AntigravityConversationReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityConversationReader.swift; sourceTree = "<group>"; };
+		CC000000000000000000044E /* AntigravitySessionMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravitySessionMapper.swift; sourceTree = "<group>"; };
+		CC000000000000000000044F /* AntigravityActivityObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityActivityObserver.swift; sourceTree = "<group>"; };
+		CC0000000000000000001110 /* AntigravityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* CodexAppServerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapper.swift; sourceTree = "<group>"; };
 		C10000000000000000000006 /* CodexAppServerObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerObserver.swift; sourceTree = "<group>"; };
 		C10000000000000000000007 /* CodexAppServerMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerMapperTests.swift; sourceTree = "<group>"; };
@@ -378,6 +386,7 @@
 				E10000000000000000000002 /* Codex */,
 				EA0000000000000000000001 /* Cursor */,
 				EB0000000000000000000001 /* Buzz */,
+				EC0000000000000000000001 /* Antigravity */,
 			);
 			path = Integrations;
 			sourceTree = "<group>";
@@ -390,7 +399,6 @@
 				CA0000000000000000000387 /* CursorSessionMetadata.swift */,
 				CA0000000000000000000388 /* CursorSessionMapper.swift */,
 				CA0000000000000000000389 /* CursorLocalSessionReader.swift */,
-				CB0000000000000000001030 /* CursorActivityTracker.swift */,
 			);
 			path = Cursor;
 			sourceTree = "<group>";
@@ -403,6 +411,15 @@
 				CB00000000000000000003EB /* BuzzAgentReader.swift */,
 			);
 			path = Buzz;
+			sourceTree = "<group>";
+		};
+		EC0000000000000000000001 /* Antigravity */ = {
+			isa = PBXGroup;
+			children = (
+				CC000000000000000000044D /* AntigravityConversationReader.swift */,
+				CC000000000000000000044E /* AntigravitySessionMapper.swift */,
+			);
+			path = Antigravity;
 			sourceTree = "<group>";
 		};
 		E10000000000000000000002 /* Codex */ = {
@@ -464,12 +481,14 @@
 		289D3839D03747DF314BB2B9 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				CC000000000000000000044F /* AntigravityActivityObserver.swift */,
 				CB00000000000000000003EC /* BuzzAgentObserver.swift */,
 				CA000000000000000000038A /* CursorDesktopActivityObserver.swift */,
 				E40000000000000000000001 /* DesktopAgentActivityObserver.swift */,
 				3E13364F71D89961DEF607D2 /* AgentNotifyEventDetectorProtocol.swift */,
 				A00000000000000000000009 /* AgentEventRouter.swift */,
 				A00000000000000000000008 /* AgentStateReducer.swift */,
+				CB0000000000000000001030 /* AgentActivityTracker.swift */,
 				CA00000000000000000003CA /* PermissionMaintenancePolicy.swift */,
 				A00000000000000000000010 /* QuotaProjection.swift */,
 				50C4B04E2D4C1BA29F06BBE4 /* CESPPackDownloadService.swift */,
@@ -609,7 +628,8 @@
 		F46F14D7729B5E5B8B2C3422 /* AgentBarTests */ = {
 			isa = PBXGroup;
 			children = (
-				CB0000000000000000001040 /* CursorActivityTrackerTests.swift */,
+				CC0000000000000000001110 /* AntigravityTests.swift */,
+				CB0000000000000000001040 /* AgentActivityTrackerTests.swift */,
 				CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */,
 				CB0000000000000000001010 /* BuzzAgentTests.swift */,
 				CA0000000000000000000995 /* StatusBarTintTests.swift */,
@@ -801,7 +821,8 @@
 				3EE38AF1E8FFB7BF1329041C /* ClaudeUsageProviderTests.swift in Sources */,
 				FCE5028EE8EE278731C8DA7E /* CodexNotifyEventDetectorTests.swift in Sources */,
 				D10000000000000000000007 /* CodexAppServerMapperTests.swift in Sources */,
-				DB0000000000000000001040 /* CursorActivityTrackerTests.swift in Sources */,
+				DC0000000000000000001110 /* AntigravityTests.swift in Sources */,
+				DB0000000000000000001040 /* AgentActivityTrackerTests.swift in Sources */,
 				DB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift in Sources */,
 				DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */,
 				DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */,
@@ -882,7 +903,10 @@
 				8D605A7D5A16AE0686002B22 /* CodexNotifyEventDetector.swift in Sources */,
 				D10000000000000000000003 /* CodexAppServerClient.swift in Sources */,
 				D10000000000000000000005 /* CodexAppServerMapper.swift in Sources */,
-				DB0000000000000000001030 /* CursorActivityTracker.swift in Sources */,
+				DC000000000000000000044D /* AntigravityConversationReader.swift in Sources */,
+				DC000000000000000000044E /* AntigravitySessionMapper.swift in Sources */,
+				DC000000000000000000044F /* AntigravityActivityObserver.swift in Sources */,
+				DB0000000000000000001030 /* AgentActivityTracker.swift in Sources */,
 				DB00000000000000000003E9 /* BuzzAgentModels.swift in Sources */,
 				DB00000000000000000003EA /* BuzzAgentMapper.swift in Sources */,
 				DB00000000000000000003EB /* BuzzAgentReader.swift in Sources */,

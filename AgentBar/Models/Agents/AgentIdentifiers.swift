@@ -24,6 +24,7 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
     static let opencode = ProviderID("opencode")
     static let zai = ProviderID("zai")
     static let buzz = ProviderID("buzz")
+    static let antigravity = ProviderID("antigravity")
 
     private static let displayNames: [ProviderID: String] = [
         .codex: "Codex",
@@ -33,7 +34,8 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
         .cursor: "Cursor",
         .opencode: "OpenCode",
         .zai: "Z.ai",
-        .buzz: "Buzz"
+        .buzz: "Buzz",
+        .antigravity: "Antigravity"
     ]
 
     var displayName: String {
@@ -69,6 +71,8 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
     static let cursorComposer = HarnessID("cursor-composer")
     /// One managed agent inside the Buzz desktop app.
     static let buzzAgent = HarnessID("buzz-agent")
+    /// Google's Antigravity IDE.
+    static let antigravityIDE = HarnessID("antigravity-ide")
 
     private static let displayNames: [HarnessID: String] = [
         .codexCLI: "Codex",
@@ -79,7 +83,8 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
         .geminiCLI: "Gemini CLI",
         .openCodeCLI: "OpenCode",
         .cursorComposer: "Cursor",
-        .buzzAgent: "Buzz"
+        .buzzAgent: "Buzz",
+        .antigravityIDE: "Antigravity"
     ]
 
     var displayName: String {
@@ -115,6 +120,8 @@ struct IntegrationID: RawRepresentable, Hashable, Sendable, Codable {
     static let cursorLocalSession = IntegrationID("cursor.local-session")
     /// Buzz's local managed-agent registry and pid directory.
     static let buzzLocalAgents = IntegrationID("buzz.local-agents")
+    /// Antigravity's local conversation databases, read content-blind.
+    static let antigravityLocalSession = IntegrationID("antigravity.local-session")
 
     /// The pre-migration `UsageProviderProtocol` pipeline, projected into the new
     /// quota contracts by ``QuotaProjection``.

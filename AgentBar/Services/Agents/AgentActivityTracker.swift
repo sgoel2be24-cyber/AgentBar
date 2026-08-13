@@ -1,6 +1,10 @@
 import Foundation
 
-/// Detects which Cursor composers are currently producing output.
+/// Detects which agent conversations are currently producing output.
+///
+/// Shared by Cursor (bubble rows) and Antigravity (trajectory steps): both
+/// editors write conversation rows as their agent streams, and neither exposes
+/// a usable "is generating" flag on disk.
 ///
 /// # Why growth, and not a flag
 ///
@@ -22,7 +26,7 @@ import Foundation
 /// So growth between two polls is positive evidence that a composer is working.
 /// This is still "never infer working from silence": silence produces no growth
 /// and therefore no working state.
-struct CursorActivityTracker: Sendable {
+struct AgentActivityTracker: Sendable {
 
     /// How long a composer keeps its working state after its last new row.
     ///

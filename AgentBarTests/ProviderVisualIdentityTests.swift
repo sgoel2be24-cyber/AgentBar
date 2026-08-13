@@ -22,6 +22,25 @@ final class ProviderVisualIdentityTests: XCTestCase {
             ProviderVisualIdentity.logoAssetName(for: .cursor),
             "ProviderLogoCursor"
         )
+        XCTAssertEqual(
+            ProviderVisualIdentity.logoAssetName(for: .antigravity),
+            "ProviderLogoAntigravity"
+        )
+    }
+
+    /// Antigravity takes green from its gradient mark rather than the Google
+    /// blue that dominates it, because Cursor already owns light blue.
+    func testAntigravityIsVisuallyDistinctFromTheOtherProviders() {
+        XCTAssertEqual(
+            ProviderVisualIdentity.cardIdentity(provider: .antigravity, state: .working),
+            .antigravityGreen
+        )
+        for other in [ProviderID.cursor, .codex, .claude, .buzz] {
+            XCTAssertNotEqual(
+                ProviderCardTheme.resolve(provider: .antigravity, state: .working),
+                ProviderCardTheme.resolve(provider: other, state: .working)
+            )
+        }
     }
 
     func testProvidersWithoutSuppliedArtworkHaveNoLogo() {
@@ -32,7 +51,7 @@ final class ProviderVisualIdentityTests: XCTestCase {
 
     func testSuppliedLogoAssetsLoadFromTheAppBundle() throws {
         let bundle = Bundle(for: PopoverController.self)
-        for name in ["ProviderLogoCodex", "ProviderLogoClaude", "ProviderLogoCursor"] {
+        for name in ["ProviderLogoCodex", "ProviderLogoClaude", "ProviderLogoCursor", "ProviderLogoAntigravity"] {
             let image = try XCTUnwrap(
                 bundle.image(forResource: name),
                 "\(name) must exist in the asset catalog."

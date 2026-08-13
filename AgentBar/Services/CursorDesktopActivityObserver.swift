@@ -103,7 +103,7 @@ actor CursorDesktopActivityScanner {
     private let reader: CursorLocalSessionReader
     /// Holds the per-composer row counts between polls; growth is what tells us
     /// a composer is streaming.
-    private var tracker = CursorActivityTracker()
+    private var tracker = AgentActivityTracker()
     /// Sessions older than this are not republished; they already live in
     /// `Recently active` and re-emitting them on every poll is pure churn.
     private let recencyWindow: TimeInterval

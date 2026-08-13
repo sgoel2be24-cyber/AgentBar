@@ -21,7 +21,7 @@ import XCTest
 /// 16:35:51  a0dbebf4  bubbles=489  gen=0   ← agent done
 /// 16:36:07  a0dbebf4  bubbles=489  gen=0   ← flat
 /// ```
-final class CursorActivityTrackerTests: XCTestCase {
+final class AgentActivityTrackerTests: XCTestCase {
 
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
     private let composer = "a0dbebf4-954b-4818-b67d-13d508e9076d"
@@ -31,7 +31,7 @@ final class CursorActivityTrackerTests: XCTestCase {
     /// Replays the real capture: growth means working, and the flat tail after
     /// the turn ends must stop reporting it.
     func testReplayOfTheLiveCaptureTracksTheRun() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
 
         // First sighting establishes a baseline and claims nothing.
         XCTAssertTrue(
@@ -53,7 +53,7 @@ final class CursorActivityTrackerTests: XCTestCase {
         let done = start.addingTimeInterval(120)
         XCTAssertTrue(tracker.update(counts: [composer: 489], at: done).contains(composer))
 
-        let afterGrace = done.addingTimeInterval(CursorActivityTracker.activityGrace + 1)
+        let afterGrace = done.addingTimeInterval(AgentActivityTracker.activityGrace + 1)
         XCTAssertTrue(
             tracker.update(counts: [composer: 489], at: afterGrace).isEmpty,
             "a flat row count must stop reporting the composer as working"
@@ -63,12 +63,12 @@ final class CursorActivityTrackerTests: XCTestCase {
     // MARK: - Rules
 
     func testFirstObservationNeverReportsWorking() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         XCTAssertTrue(tracker.update(counts: [composer: 100], at: start).isEmpty)
     }
 
     func testUnchangedCountIsNotWorking() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: [composer: 100], at: start)
         XCTAssertTrue(
             tracker.update(
@@ -80,7 +80,7 @@ final class CursorActivityTrackerTests: XCTestCase {
 
     /// Cursor can prune old rows; a shrinking count is not activity.
     func testShrinkingCountIsNotWorking() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: [composer: 100], at: start)
         XCTAssertTrue(
             tracker.update(
@@ -93,26 +93,26 @@ final class CursorActivityTrackerTests: XCTestCase {
     /// Rows do not arrive on a metronome — a tool call pauses them — so a short
     /// grace stops the card flickering mid-turn.
     func testGraceHoldsTheStateThroughAPauseInRows() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: [composer: 100], at: start)
         _ = tracker.update(counts: [composer: 105], at: start.addingTimeInterval(4))
 
-        let midGrace = start.addingTimeInterval(4 + CursorActivityTracker.activityGrace - 1)
+        let midGrace = start.addingTimeInterval(4 + AgentActivityTracker.activityGrace - 1)
         XCTAssertTrue(tracker.update(counts: [composer: 105], at: midGrace).contains(composer))
     }
 
     func testStateExpiresOnceTheGracePasses() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: [composer: 100], at: start)
         _ = tracker.update(counts: [composer: 105], at: start.addingTimeInterval(4))
 
-        let expired = start.addingTimeInterval(4 + CursorActivityTracker.activityGrace + 1)
+        let expired = start.addingTimeInterval(4 + AgentActivityTracker.activityGrace + 1)
         XCTAssertTrue(tracker.update(counts: [composer: 105], at: expired).isEmpty)
     }
 
     /// Cursor runs several agents at once; each composer is tracked separately.
     func testComposersAreTrackedIndependently() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: ["a": 10, "b": 20], at: start)
 
         let working = tracker.update(
@@ -123,7 +123,7 @@ final class CursorActivityTrackerTests: XCTestCase {
     }
 
     func testBothComposersCanWorkAtOnce() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: ["a": 10, "b": 20], at: start)
         let working = tracker.update(
             counts: ["a": 15, "b": 25],
@@ -134,7 +134,7 @@ final class CursorActivityTrackerTests: XCTestCase {
 
     /// A composer that disappears from the store must not linger as working.
     func testDeletedComposerIsForgotten() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: [composer: 10], at: start)
         _ = tracker.update(counts: [composer: 15], at: start.addingTimeInterval(4))
         XCTAssertTrue(
@@ -145,7 +145,7 @@ final class CursorActivityTrackerTests: XCTestCase {
     /// A brand-new composer's first appearance is a baseline, not growth — its
     /// rows only count as activity once they increase.
     func testNewComposerNeedsASecondSampleBeforeCounting() {
-        var tracker = CursorActivityTracker()
+        var tracker = AgentActivityTracker()
         _ = tracker.update(counts: ["old": 10], at: start)
 
         XCTAssertTrue(

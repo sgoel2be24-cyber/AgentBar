@@ -43,6 +43,7 @@ struct SettingsView: View {
     @AppStorage("cursorMonthlyLimit") private var cursorMonthlyLimit: Double = 500
     @AppStorage(CursorObserverSettings.enabledKey) private var cursorSessionsEnabled = true
     @AppStorage(BuzzObserverSettings.enabledKey) private var buzzAgentsEnabled = true
+    @AppStorage(AntigravityObserverSettings.enabledKey) private var antigravitySessionsEnabled = true
 
     @AppStorage("zaiEnabled") private var zaiEnabled = true
 
@@ -389,6 +390,23 @@ struct SettingsView: View {
                 process, rather than every agent you have configured. Reads \
                 Buzz's local agent registry only — never its logs, system \
                 prompts, or relay credentials.
+                """)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Antigravity") {
+                Toggle("Show Antigravity sessions", isOn: $antigravitySessionsEnabled)
+                    .onChange(of: antigravitySessionsEnabled) { _ in
+                        notifyLimitsChanged()
+                    }
+
+                Text("""
+                Shows Antigravity conversations that are actively producing \
+                steps. Reads only step counts and status from the local \
+                conversation database — never the conversation itself or the \
+                transcript beside it. Antigravity publishes no usage or quota \
+                locally, so no limits are shown for it.
                 """)
                     .font(.caption)
                     .foregroundStyle(.secondary)

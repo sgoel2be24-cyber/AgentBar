@@ -14,6 +14,8 @@ enum ProviderCardIdentity: Hashable, Sendable {
     case cursorSlate
     /// Buzz: warm amber, after its bee/hive identity.
     case buzzAmber
+    /// Antigravity: Google green, taken from its gradient mark.
+    case antigravityGreen
     /// A provider without a bundled identity.
     case neutral
     /// The state itself is the message; ``AgentStateStyle`` owns the colour.
@@ -21,7 +23,7 @@ enum ProviderCardIdentity: Hashable, Sendable {
 
     var isProviderBranded: Bool {
         switch self {
-        case .codexSilver, .claudeOrange, .cursorSlate, .buzzAmber: true
+        case .codexSilver, .claudeOrange, .cursorSlate, .buzzAmber, .antigravityGreen: true
         case .neutral, .attention: false
         }
     }
@@ -42,6 +44,7 @@ enum ProviderVisualIdentity {
         case .codex: "ProviderLogoCodex"
         case .claude: "ProviderLogoClaude"
         case .cursor: "ProviderLogoCursor"
+        case .antigravity: "ProviderLogoAntigravity"
         default: nil
         }
     }
@@ -72,6 +75,7 @@ enum ProviderVisualIdentity {
         case .claude: return .claudeOrange
         case .cursor: return .cursorSlate
         case .buzz: return .buzzAmber
+        case .antigravity: return .antigravityGreen
         default: return .neutral
         }
     }
@@ -121,6 +125,7 @@ enum ProviderVisualIdentity {
         case .codex: return codexSilver
         case .cursor: return cursorSlate
         case .buzz: return buzzAmber
+        case .antigravity: return antigravityGreen
         default: return nil
         }
     }
@@ -133,6 +138,17 @@ enum ProviderVisualIdentity {
         light: (0.604, 0.451, 0.075)
     )
 
+    /// Antigravity green, taken from its gradient mark.
+    ///
+    /// Green rather than the Google blue that dominates the logo: Cursor
+    /// already owns light blue, and two blues in the same list would be worse
+    /// than picking a different hue that is genuinely present in the mark.
+    static let antigravityGreen = adaptiveColor(
+        name: "AgentBarAntigravityGreen",
+        dark: (0.353, 0.784, 0.478),
+        light: (0.078, 0.522, 0.259)
+    )
+
     /// Solid tile colour behind the initials fallback.
     static func badgeBackground(for provider: ProviderID) -> Color {
         switch provider {
@@ -140,6 +156,7 @@ enum ProviderVisualIdentity {
         case .claude: Color(red: 0.847, green: 0.467, blue: 0.337)
         case .cursor: Color(red: 0.145, green: 0.353, blue: 0.573)
         case .buzz: Color(red: 0.451, green: 0.341, blue: 0.055)
+        case .antigravity: Color(red: 0.055, green: 0.353, blue: 0.192)
         default: .gray
         }
     }
@@ -213,6 +230,13 @@ struct ProviderCardTheme: Equatable {
             return ProviderCardTheme(
                 identity: identity,
                 base: ProviderVisualIdentity.buzzAmber,
+                fillOpacity: 0.11,
+                borderOpacity: 0.32
+            )
+        case .antigravityGreen:
+            return ProviderCardTheme(
+                identity: identity,
+                base: ProviderVisualIdentity.antigravityGreen,
                 fillOpacity: 0.11,
                 borderOpacity: 0.32
             )
