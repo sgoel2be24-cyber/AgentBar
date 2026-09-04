@@ -118,7 +118,6 @@ enum ClaudeHookEventMapper {
             input.toolUseID ?? "\(input.sessionID).\(observedAt.timeIntervalSince1970)"
         )
         let kind = permissionKind(toolName: input.toolName)
-        let description = stringField("description", in: input.toolInput)
         let command = stringField("command", in: input.toolInput)
         let request = PermissionRequest(
             id: requestID,
@@ -127,7 +126,7 @@ enum ClaudeHookEventMapper {
             harness: .claudeCode,
             kind: kind,
             title: kind.displayName,
-            summary: description ?? fallbackSummary(toolName: input.toolName),
+            summary: fallbackSummary(toolName: input.toolName),
             commandPreview: command,
             workingDirectory: workingDirectory,
             projectName: workingDirectory.lastPathComponent,

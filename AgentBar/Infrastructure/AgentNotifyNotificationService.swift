@@ -74,9 +74,7 @@ actor AgentNotifyNotificationService: AgentNotifyNotificationServiceProtocol {
     func post(event: AgentNotifyEvent) async {
         let content = UNMutableNotificationContent()
         content.title = event.service.rawValue
-        let showMessagePreview = defaults.bool(forKey: "notificationShowMessagePreview", defaultValue: false)
-        let detail = showMessagePreview ? event.notificationBody : event.redactedNotificationBody
-        content.body = "\(event.type.notificationStatusLabel): \(detail)"
+        content.body = "\(event.type.notificationStatusLabel): \(event.redactedNotificationBody)"
         let soundMode = NotificationSoundMode.resolve(from: defaults)
         var shouldPlayCustomSound = false
 

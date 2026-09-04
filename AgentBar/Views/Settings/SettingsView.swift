@@ -16,7 +16,6 @@ struct SettingsView: View {
     @AppStorage("notificationCodexEventsEnabled") private var notificationCodexEventsEnabled = true
     @AppStorage("notificationClaudeHookEventsEnabled") private var notificationClaudeHookEventsEnabled = true
     @AppStorage("notificationOpencodeHookEventsEnabled") private var notificationOpencodeHookEventsEnabled = true
-    @AppStorage("notificationShowMessagePreview") private var notificationShowMessagePreview = false
     @AppStorage(NotificationSoundMode.defaultsKey) private var notificationSoundMode = NotificationSoundMode.system.rawValue
     #if AGENTBAR_NOTIFICATION_SOUNDS
     @AppStorage("notificationSoundPackPath") private var notificationSoundPackPath: String = ""
@@ -148,6 +147,9 @@ struct SettingsView: View {
                     Text("60s").tag(60.0)
                     Text("120s").tag(120.0)
                     Text("300s").tag(300.0)
+                }
+                .onChange(of: refreshInterval) { _ in
+                    notifyLimitsChanged()
                 }
             }
 
@@ -326,7 +328,7 @@ Section("Cursor") {
 
                 Toggle("Show Cursor sessions", isOn: $cursorSessionsEnabled)
                     .onChange(of: cursorSessionsEnabled) { _ in
-                        notifyLimitsChanged()
+                        notifySessionObserverSettingsChanged()
                     }
 
                 Text("""
@@ -345,7 +347,7 @@ Section("Cursor") {
             Section("Buzz") {
                 Toggle("Show Buzz agents", isOn: $buzzAgentsEnabled)
                     .onChange(of: buzzAgentsEnabled) { _ in
-                        notifyLimitsChanged()
+                        notifySessionObserverSettingsChanged()
                     }
 
                 Text("""
@@ -361,15 +363,17 @@ Section("Cursor") {
             Section("Antigravity") {
                 Toggle("Show Antigravity sessions", isOn: $antigravitySessionsEnabled)
                     .onChange(of: antigravitySessionsEnabled) { _ in
-                        notifyLimitsChanged()
+                        notifySessionObserverSettingsChanged()
                     }
 
                 Text("""
                 Shows Antigravity conversations that are actively producing \
                 steps. Reads only step counts and status from the local \
                 conversation database — never the conversation itself or the \
-                transcript beside it. Antigravity publishes no usage or quota \
-                locally, so no limits are shown for it.
+                transcript beside it. Usage & limits for Gemini in Antigravity \
+                come from Antigravity's local loopback status service when it \
+                is running, as provider-reported remaining fractions — never \
+                invented token totals.
                 """)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -492,13 +496,7 @@ Section("Cursor") {
                         notifyNotificationsSettingsChanged()
                     }
 
-                Toggle("Show message preview", isOn: $notificationShowMessagePreview)
-                    .disabled(!notificationsEnabled)
-                    .onChange(of: notificationShowMessagePreview) { _ in
-                        notifyNotificationsSettingsChanged()
-                    }
-
-                Text("Preview shows the agent output text in the notification body when available.")
+                Text("Notification bodies describe status only. They never include prompts, commands, tool arguments, or agent output.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .disabled(!notificationsEnabled)
@@ -803,6 +801,15 @@ Section("Cursor") {
 
     private func notifyLimitsChanged() {
         NotificationCenter.default.post(name: .limitsChanged, object: nil)
+    }
+
+    /// Starts or stops live session observers without rebuilding usage providers.
+    static func postSessionObserverSettingsChanged() {
+        NotificationCenter.default.post(name: .agentIntegrationSettingsChanged, object: nil)
+    }
+
+    private func notifySessionObserverSettingsChanged() {
+        Self.postSessionObserverSettingsChanged()
     }
 
     struct TokenSaveUIOutcome: Equatable {

@@ -70,8 +70,8 @@ final class ClaudeHookBridgeTests: XCTestCase {
         XCTAssertEqual(request.provider, .claude)
         XCTAssertEqual(request.harness, .claudeCode)
         XCTAssertEqual(request.kind, .command)
-        XCTAssertEqual(request.summary, "Run the test suite")
-        XCTAssertEqual(request.commandPreview, "npm test")
+        XCTAssertEqual(request.summary, "Claude Code requested permission to use Bash.")
+        XCTAssertNil(request.commandPreview)
         XCTAssertEqual(request.model, knownModel)
         XCTAssertEqual(mapping.permissionRequestID, RequestID("tool-42"))
     }

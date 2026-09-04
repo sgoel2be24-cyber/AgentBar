@@ -105,6 +105,63 @@ final class UsageViewModelTests: XCTestCase {
         )
     }
 
+    func testSuccessfulResultsDoNotWarnWhenClaudeSignInIsMissing() async {
+        let provider = MockUsageProvider(
+            serviceType: .codex,
+            result: .success(UsageData.mock(service: .codex))
+        )
+
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = {
+            ClaudeCredentialState.missing.statusMessage
+        }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
+        let vm = UsageViewModel(providers: [provider])
+        await vm.fetchAllUsage()
+
+        XCTAssertNil(vm.lastError)
+    }
+
+    func testExpiredClaudeWarningIsSuppressedWhenClaudeUsageIsDisabled() async {
+        let provider = MockUsageProvider(
+            serviceType: .codex,
+            result: .success(UsageData.mock(service: .codex))
+        )
+
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = {
+            ClaudeCredentialState.expired.statusMessage
+        }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
+        let vm = UsageViewModel(providers: [provider])
+        await vm.fetchAllUsage()
+
+        XCTAssertNil(vm.lastError)
+    }
+
+    func testResolvedRefreshIntervalHonorsAllowedPickerValues() {
+        let suiteName = "AgentBarTests.RefreshInterval.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Failed to create UserDefaults suite")
+            return
+        }
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertEqual(UsageViewModel.resolvedRefreshInterval(in: defaults), 60)
+
+        defaults.set(30.0, forKey: "refreshInterval")
+        XCTAssertEqual(UsageViewModel.resolvedRefreshInterval(in: defaults), 30)
+
+        defaults.set(300.0, forKey: "refreshInterval")
+        XCTAssertEqual(UsageViewModel.resolvedRefreshInterval(in: defaults), 300)
+
+        defaults.set(15.0, forKey: "refreshInterval")
+        XCTAssertEqual(UsageViewModel.resolvedRefreshInterval(in: defaults), 60)
+    }
+
     func testServiceOrderIsMaintained() async {
         // Provide in reverse order
         let zai = MockUsageProvider(serviceType: .zai, result: .success(UsageData.mock(service: .zai)))

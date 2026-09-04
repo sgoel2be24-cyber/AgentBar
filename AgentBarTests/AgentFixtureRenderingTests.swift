@@ -135,6 +135,33 @@ final class AgentFixtureRenderingTests: XCTestCase {
 
         XCTAssertNotNil(findScrollView(in: hostingView), "Popover content must stay scrollable.")
         XCTAssertEqual(hostingView.fittingSize.width, DetailPopoverView.contentSize.width)
+
+        let environment = ProcessInfo.processInfo.environment
+        if environment["AGENTBAR_WRITE_README_SCREENSHOT"] == "1"
+            || environment["TEST_RUNNER_AGENTBAR_WRITE_README_SCREENSHOT"] == "1" {
+            let captureNow = Date()
+            viewModel.usageData = [
+                UsageData(
+                    service: .codex,
+                    fiveHourUsage: UsageMetric(used: 40, total: 100, unit: .percent, resetTime: captureNow.addingTimeInterval(3_600)),
+                    weeklyUsage: nil,
+                    lastUpdated: captureNow,
+                    isAvailable: true
+                )
+            ]
+            let captureCoordinator = AgentBarStateCoordinator.seeded(
+                with: AgentBarFixtures.state(now: captureNow)
+            )
+            let captureHost = NSHostingView(
+                rootView: DetailPopoverView(
+                    viewModel: viewModel,
+                    agentCoordinator: captureCoordinator
+                )
+            )
+            captureHost.frame = NSRect(origin: .zero, size: DetailPopoverView.contentSize)
+            captureHost.layoutSubtreeIfNeeded()
+            writeReadmeScreenshot(from: captureHost)
+        }
     }
 
     func testEmptyCoordinatorRendersNothingSoReleaseBehaviourIsUnchanged() {
@@ -163,5 +190,44 @@ final class AgentFixtureRenderingTests: XCTestCase {
             if let match = findScrollView(in: child) { return match }
         }
         return nil
+    }
+
+    private func writeReadmeScreenshot(from hostingView: NSView) {
+        hostingView.appearance = NSAppearance(named: .darkAqua)
+        let frame = NSRect(origin: .zero, size: DetailPopoverView.contentSize)
+        hostingView.frame = frame
+        let window = NSWindow(
+            contentRect: frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hostingView
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.orderBack(nil)
+        hostingView.layoutSubtreeIfNeeded()
+
+        let bounds = hostingView.bounds
+        guard bounds.width > 0, bounds.height > 0,
+              let bitmap = hostingView.bitmapImageRepForCachingDisplay(in: bounds) else {
+            XCTFail("Could not capture popover bitmap")
+            return
+        }
+        hostingView.cacheDisplay(in: bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            XCTFail("Could not encode PNG")
+            return
+        }
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("docs/assets/screenshot.png")
+        do {
+            try png.write(to: url)
+        } catch {
+            XCTFail("Could not write screenshot: \(error)")
+        }
+        window.close()
     }
 }

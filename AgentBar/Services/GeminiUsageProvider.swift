@@ -2,8 +2,16 @@ import Foundation
 
 struct GeminiLogRecord: Decodable, Sendable {
     let type: String?
-    let message: String?
     let timestamp: String?
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case type
+        case timestamp
+    }
+
+    /// Prompt text lives in sibling `message` fields. This type must never grow
+    /// to include them.
+    static let allowedKeys: Set<String> = Set(CodingKeys.allCases.map(\.rawValue))
 }
 
 final class GeminiUsageProvider: UsageProviderProtocol, @unchecked Sendable {
@@ -142,7 +150,7 @@ final class GeminiUsageProvider: UsageProviderProtocol, @unchecked Sendable {
             }
 
             for record in records {
-                guard isCountablePrompt(record) else { continue }
+                guard isCountableUserTurn(record) else { continue }
                 guard let ts = record.timestamp, let date = DateUtils.parseISO8601(ts) else { continue }
                 events.append(date)
             }
@@ -151,18 +159,10 @@ final class GeminiUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         return events
     }
 
-    private func isCountablePrompt(_ record: GeminiLogRecord) -> Bool {
-        guard record.type == "user" else { return false }
-        guard let rawMessage = record.message else { return false }
-
-        let trimmed = rawMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-
-        if trimmed.hasPrefix("/") { return false }
-
-        let lower = trimmed.lowercased()
-        if lower == "exit" || lower == "quit" { return false }
-
-        return true
+    /// Counts user turns from event type and timestamp only. Prompt text is
+    /// never decoded, so slash-commands cannot be filtered without reading
+    /// conversation content.
+    private func isCountableUserTurn(_ record: GeminiLogRecord) -> Bool {
+        record.type == "user"
     }
 }

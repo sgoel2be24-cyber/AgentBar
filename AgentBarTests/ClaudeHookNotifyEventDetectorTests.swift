@@ -36,6 +36,7 @@ final class ClaudeHookNotifyEventDetectorTests: XCTestCase {
         XCTAssertEqual(events.first?.service, .claude)
         XCTAssertEqual(events.first?.type, .taskCompleted)
         XCTAssertEqual(events.first?.sessionID, "session-1")
+        XCTAssertNil(events.first?.message)
     }
 
     func testDetectsPermissionRequiredFromNotificationMessage() async throws {
@@ -54,6 +55,7 @@ final class ClaudeHookNotifyEventDetectorTests: XCTestCase {
 
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(events.first?.type, .permissionRequired)
+        XCTAssertNil(events.first?.message)
     }
 
     func testDetectsDecisionRequiredFromNotificationMessage() async throws {
@@ -72,6 +74,7 @@ final class ClaudeHookNotifyEventDetectorTests: XCTestCase {
 
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(events.first?.type, .decisionRequired)
+        XCTAssertNil(events.first?.message)
     }
 
     func testRespectsBoundaryFiltering() async throws {

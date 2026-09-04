@@ -27,8 +27,10 @@ final class CodexHookBridgeMapperTests: XCTestCase {
             return XCTFail("Expected permission request")
         }
         XCTAssertEqual(request.kind, .command)
-        XCTAssertEqual(request.commandPreview, "git status")
-        XCTAssertEqual(request.summary, "Inspect repository status")
+        XCTAssertNil(request.commandPreview)
+        XCTAssertEqual(request.summary, "Codex requested permission to use Bash.")
+        XCTAssertFalse(request.summary.contains("git"))
+        XCTAssertFalse(request.summary.contains("SECRET"))
         XCTAssertNil(request.providerRisk)
         XCTAssertEqual(request.interactionMode, .unknown)
     }
@@ -56,6 +58,21 @@ final class CodexHookBridgeMapperTests: XCTestCase {
         XCTAssertEqual(value(at: ["hookSpecificOutput", "decision", "behavior"], in: deny), "deny")
         XCTAssertEqual(value(at: ["hookSpecificOutput", "decision", "message"], in: deny), "Denied in AgentBar.")
         XCTAssertNil(CodexHookResponse.permission(.abstain))
+    }
+
+    func testPermissionMappingUsesCommandOnlyForBroadScopeAndDoesNotRetainIt() throws {
+        let input = try decodeHook(
+            #"{"session_id":"session-1","cwd":"/tmp/project","hook_event_name":"PermissionRequest","model":"gpt-5.6-sol","tool_name":"Bash","tool_use_id":"tool-2","tool_input":{"command":"sudo rm -rf /tmp/cache","prompt":"SECRET"}}"#
+        )
+
+        let mapping = CodexHookEventMapper.map(input, observedAt: observedAt)
+        guard case .permissionRequested(let request) = mapping.events[1].payload else {
+            return XCTFail("Expected permission request")
+        }
+        XCTAssertTrue(request.requiresSecondConfirmation)
+        XCTAssertNil(request.commandPreview)
+        XCTAssertFalse(request.summary.contains("sudo"))
+        XCTAssertFalse(request.summary.contains("SECRET"))
     }
 
     private func decodeHook(_ json: String) throws -> CodexHookInput {

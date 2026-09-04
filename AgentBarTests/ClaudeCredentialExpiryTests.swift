@@ -176,6 +176,24 @@ final class ClaudeCredentialExpiryTests: XCTestCase {
 
         XCTAssertNil(UsageViewModel.credentialStatusMessage())
     }
+
+    @MainActor
+    func testFooterStaysQuietWhenTheCredentialIsMissing() {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { ClaudeCredentialState.missing.statusMessage }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
+        XCTAssertNil(UsageViewModel.credentialStatusMessage())
+    }
+
+    @MainActor
+    func testFooterStaysQuietWhenClaudeUsageIsDisabledEvenIfExpired() {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { ClaudeCredentialState.expired.statusMessage }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+
+        XCTAssertNil(UsageViewModel.credentialStatusMessage(claudeEnabled: false))
+    }
 }
 
 /// Thread-safe counter for the mock's escaping request callback.

@@ -718,15 +718,9 @@ struct PermissionRequestCard: View {
                 }
             }
 
-            if request.commandPreview != nil {
+            if request.workingDirectory != nil || request.displayedRisk.rationale != nil {
                 DisclosureGroup(isExpanded: $isDetailExpanded) {
                     VStack(alignment: .leading, spacing: 2) {
-                        if let preview = request.commandPreview {
-                            Text(preview)
-                                .font(.system(size: 10, design: .monospaced))
-                                .textSelection(.enabled)
-                                .lineLimit(4)
-                        }
                         if let directory = request.workingDirectory {
                             Text(directory.path)
                                 .font(.system(size: 9))

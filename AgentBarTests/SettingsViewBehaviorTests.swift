@@ -73,4 +73,10 @@ final class SettingsViewBehaviorTests: XCTestCase {
         XCTAssertFalse(CopilotCredentialSettings.isManualPATEnabled(in: defaults))
         XCTAssertTrue(defaults.bool(forKey: CopilotCredentialSettings.legacyManualPATMigrationCheckedKey))
     }
+
+    func testSessionObserverTogglePostsIntegrationSettingsChanged() {
+        let expectation = expectation(forNotification: .agentIntegrationSettingsChanged, object: nil)
+        SettingsView.postSessionObserverSettingsChanged()
+        wait(for: [expectation], timeout: 1.0)
+    }
 }

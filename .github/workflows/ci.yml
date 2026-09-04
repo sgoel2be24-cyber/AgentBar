@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build and test
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Show Xcode version
+        run: xcodebuild -version && sw_vers
+
+      - name: Build Debug
+        run: |
+          xcodebuild build \
+            -project AgentBar.xcodeproj \
+            -scheme AgentBar \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            -quiet
+
+      - name: Run unit tests
+        env:
+          # Never enable the system Keychain integration test in CI.
+          AGENTBAR_RUN_SYSTEM_KEYCHAIN_TESTS: "0"
+        run: |
+          ./scripts/test.sh
+
+      - name: Unsigned Release build
+        run: |
+          xcodebuild build \
+            -project AgentBar.xcodeproj \
+            -scheme AgentBar \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build-release \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            ENABLE_HARDENED_RUNTIME=NO \
+            -quiet

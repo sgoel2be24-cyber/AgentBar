@@ -291,10 +291,16 @@ final class CursorUsageProvider: UsageProviderProtocol, @unchecked Sendable {
 
     func readAccessToken(from dbPath: String) throws -> String {
         var db: OpaquePointer?
-        guard sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        // Same WAL-aware read-only URI as `CursorLocalSessionReader`. Opening the
+        // path with SQLITE_OPEN_READONLY alone can miss Cursor's committed state
+        // while the editor holds the database in WAL mode.
+        let uri = "file:\(dbPath)?mode=ro"
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
+            sqlite3_close(db)
             throw APIError.noData
         }
         defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 200)
 
         var stmt: OpaquePointer?
         let query = "SELECT value FROM ItemTable WHERE key = 'cursorAuth/accessToken'"

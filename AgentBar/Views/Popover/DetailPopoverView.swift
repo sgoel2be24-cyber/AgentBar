@@ -144,11 +144,13 @@ struct DetailPopoverView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        if let error = viewModel.lastError {
-                            Label(error, systemImage: "exclamationmark.triangle")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        } else {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let error = viewModel.lastError {
+                                Label(error, systemImage: "exclamationmark.triangle")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                                    .lineLimit(2)
+                            }
                             Label(
                                 "Monitoring live · updated \(relativeTimeString())",
                                 systemImage: "dot.radiowaves.left.and.right"

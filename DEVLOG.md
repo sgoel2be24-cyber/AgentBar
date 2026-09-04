@@ -2,6 +2,22 @@
 
 > Iterations 1–69 archived in [DEVLOG-archive.md](DEVLOG-archive.md).
 
+## Iteration 115: Observer toggles, refresh interval, Claude-missing false alarm
+- **Session observers now follow Settings live**: Cursor, Buzz, and Antigravity toggles post `.agentIntegrationSettingsChanged`, which `AppDelegate` already uses to start/stop the 2s pollers. They previously posted `.limitsChanged` only, so disabling them did nothing until relaunch.
+- **Refresh interval is honored**: the picker posts `.limitsChanged`; `UsageViewModel` reads 30/60/120/300 from UserDefaults and restarts its timer instead of staying on a hardcoded 60s.
+- **Missing Claude Keychain is not an error**: the footer/status item warn only for an *expired* Claude sign-in, and only while Claude usage is enabled. A machine without Claude Code no longer shows orange idle sparkles after a healthy Codex/Cursor fetch.
+- **Gemini CLI counting is content-blind**: `GeminiLogRecord` decodes `type` and `timestamp` only. User turns still count; prompt text is never loaded.
+- **Cursor usage token read uses the WAL-aware `file:?mode=ro` URI**, matching the session reader.
+- **Footer keeps the live timestamp** when a credential warning is shown.
+- Verification: 700 tests, 699 passed, 1 intentional Keychain skip, 0 failed.
+
+## Iteration 114: v0.1.0 release candidate
+- **Baseline**: `c48e513`; 690 tests, 689 passed, 1 intentional Keychain skip; unsigned Release build succeeded.
+- **Privacy**: permission requests no longer retain or display command/description text from hook `tool_input`; the command is used only to set a broad-scope confirmation flag. Notifications always use a redacted status body; the Settings “message preview” toggle is gone. Codex notify classification reads `sandbox_permissions` from JSON and does not keep command arguments or agent-message text.
+- **Copy**: Antigravity Settings no longer claims there is no usage source.
+- **Docs/CI/release**: README, UPSTREAM, CLAUDE.md, CHANGELOG, architecture/privacy/providers/release docs, unsigned-release script, and a macOS GitHub Actions workflow. Version metadata is `0.1.0`.
+- Verification: 692 tests, 691 passed, 1 intentional Keychain skip, 0 failed; unsigned Release build succeeded (`CFBundleShortVersionString` 0.1.0).
+
 ## Iteration 113: Antigravity shows Gemini's real 5h and weekly limits
 - **Found the RPC that actually feeds the panel**: `GetUserStatus` reports one fraction per model, which is why Iteration 110 could only produce a single window per pool. `RetrieveUserQuotaSummary` is the one Antigravity's own usage panel reads, and it carries the real split — a `weekly` and a `5h` bucket per group, each with its own `remainingFraction` and `resetTime`.
 - **Gemini only**: the `Claude and GPT models` group meters third-party models inside Antigravity, which AgentBar already tracks through their own providers. Showing it here would have been a second, unrelated number under the same name, so only the Gemini pool is surfaced.

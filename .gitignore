@@ -43,6 +43,7 @@ Package.resolved
 .claude/settings.local.json
 
 # Local build artifacts
+dist/
 *.dmg
 *.profraw
 com.apple.DeveloperTools/

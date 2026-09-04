@@ -211,6 +211,8 @@ struct PermissionRequest: Identifiable, Hashable, Sendable {
     let kind: PermissionKind
     let title: String
     let summary: String
+    /// Never retained. The initializer accepts a command string only long enough
+    /// to evaluate ``requiresSecondConfirmation``, then discards it.
     let commandPreview: String?
     let workingDirectory: URL?
     let projectName: String?
@@ -222,6 +224,7 @@ struct PermissionRequest: Identifiable, Hashable, Sendable {
     let decisionDeadline: Date
     var status: RequestStatus
     var resolution: DecisionResolution?
+    private let broadScopeHint: Bool
 
     init(
         id: RequestID,
@@ -250,7 +253,8 @@ struct PermissionRequest: Identifiable, Hashable, Sendable {
         self.kind = kind
         self.title = title
         self.summary = summary
-        self.commandPreview = commandPreview
+        self.broadScopeHint = Self.matchesBroadScope(commandPreview)
+        self.commandPreview = nil
         self.workingDirectory = workingDirectory
         self.projectName = projectName
         self.model = model
@@ -293,8 +297,12 @@ struct PermissionRequest: Identifiable, Hashable, Sendable {
         if displayedRisk.level == .high {
             return true
         }
-        guard let preview = commandPreview?.lowercased() else { return false }
-        return Self.broadScopePatterns.contains { preview.contains($0) }
+        return broadScopeHint
+    }
+
+    static func matchesBroadScope(_ command: String?) -> Bool {
+        guard let preview = command?.lowercased(), !preview.isEmpty else { return false }
+        return broadScopePatterns.contains { preview.contains($0) }
     }
 
     private static let broadScopePatterns: [String] = [

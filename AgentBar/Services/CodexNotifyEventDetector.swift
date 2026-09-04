@@ -97,7 +97,7 @@ final class CodexNotifyEventDetector: AgentNotifyEventDetectorProtocol, @uncheck
                     service: .codex,
                     type: .decisionRequired,
                     timestamp: date,
-                    message: message,
+                    message: nil,
                     sessionID: sessionID,
                     sourceRecordID: sourceRecordID
                 )
@@ -111,7 +111,7 @@ final class CodexNotifyEventDetector: AgentNotifyEventDetectorProtocol, @uncheck
                 service: .codex,
                 type: .permissionRequired,
                 timestamp: date,
-                message: "Codex requested elevated command permissions.",
+                message: nil,
                 sessionID: sessionID,
                 sourceRecordID: sourceRecordID
             )
@@ -121,19 +121,12 @@ final class CodexNotifyEventDetector: AgentNotifyEventDetectorProtocol, @uncheck
     }
 
     private func isEscalationRequired(_ arguments: String?) -> Bool {
-        guard let arguments else { return false }
-
-        let compact = arguments.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
-        if compact.contains("\"sandbox_permissions\":\"require_escalated\"") {
-            return true
-        }
-
-        guard let data = arguments.data(using: .utf8),
+        guard let arguments,
+              let data = arguments.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let permission = object["sandbox_permissions"] as? String else {
             return false
         }
-
         return permission == "require_escalated"
     }
 

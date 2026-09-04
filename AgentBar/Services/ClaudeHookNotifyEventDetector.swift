@@ -74,7 +74,7 @@ final class ClaudeHookNotifyEventDetector: AgentNotifyEventDetectorProtocol, @un
                 service: .claude,
                 type: .taskCompleted,
                 timestamp: capturedAt,
-                message: payload.message,
+                message: nil,
                 sessionID: payload.sessionID,
                 sourceRecordID: sourceRecordID
             )
@@ -98,7 +98,7 @@ final class ClaudeHookNotifyEventDetector: AgentNotifyEventDetectorProtocol, @un
             service: .claude,
             type: type,
             timestamp: capturedAt,
-            message: message,
+            message: nil,
             sessionID: payload.sessionID,
             sourceRecordID: sourceRecordID
         )

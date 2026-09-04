@@ -33,6 +33,7 @@
 		B00000000000000000000015 /* AgentSectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000015 /* AgentSectionsView.swift */; };
 		B00000000000000000000016 /* AgentStateReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* AgentStateReducerTests.swift */; };
 		B00000000000000000000017 /* PermissionLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000017 /* PermissionLifecycleTests.swift */; };
+		B00000000000000000000029 /* PermissionContentBlindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000029 /* PermissionContentBlindTests.swift */; };
 		B00000000000000000000018 /* QuotaProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000018 /* QuotaProjectionTests.swift */; };
 		B00000000000000000000019 /* AgentFixtureRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000019 /* AgentFixtureRenderingTests.swift */; };
 		D10000000000000000000001 /* CodexAppServerWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000001 /* CodexAppServerWire.swift */; };
@@ -200,6 +201,7 @@
 		A00000000000000000000015 /* AgentSectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSectionsView.swift; sourceTree = "<group>"; };
 		A00000000000000000000016 /* AgentStateReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentStateReducerTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000017 /* PermissionLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionLifecycleTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000029 /* PermissionContentBlindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionContentBlindTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000018 /* QuotaProjectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaProjectionTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000019 /* AgentFixtureRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentFixtureRenderingTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000001 /* CodexAppServerWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerWire.swift; sourceTree = "<group>"; };
@@ -658,6 +660,7 @@
 				FDF378ACF185BFE62C0714CB /* AgentNotifyNotificationServiceBehaviorTests.swift */,
 				A00000000000000000000016 /* AgentStateReducerTests.swift */,
 				A00000000000000000000017 /* PermissionLifecycleTests.swift */,
+				A00000000000000000000029 /* PermissionContentBlindTests.swift */,
 				A00000000000000000000018 /* QuotaProjectionTests.swift */,
 				81EE4A4776CC18CCAA8A5E38 /* AgentNotifySettingsMigrationTests.swift */,
 				51A9C106D44822F4072ED37B /* CESPPackDownloadServiceTests.swift */,
@@ -817,6 +820,7 @@
 				9DC2B404324BD567B132E936 /* AgentNotifyNotificationServiceBehaviorTests.swift in Sources */,
 				B00000000000000000000016 /* AgentStateReducerTests.swift in Sources */,
 				B00000000000000000000017 /* PermissionLifecycleTests.swift in Sources */,
+				B00000000000000000000029 /* PermissionContentBlindTests.swift in Sources */,
 				B00000000000000000000018 /* QuotaProjectionTests.swift in Sources */,
 				39C1DDDCF77B0F2D0438C588 /* AgentNotifySettingsMigrationTests.swift in Sources */,
 				72EFC2C9B083C843C51DACCF /* CESPPackDownloadServiceTests.swift in Sources */,

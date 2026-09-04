@@ -13,15 +13,17 @@ final class UsageViewModel: ObservableObject {
 
     private var providers: [any UsageProviderProtocol]
     private let historyStore: UsageHistoryStoreProtocol
-    private let refreshInterval: TimeInterval
+    private var refreshInterval: TimeInterval
+    private let observesUserRefreshInterval: Bool
     private var timerCancellable: AnyCancellable?
     private var limitsCancellable: AnyCancellable?
     init(
         providers: [any UsageProviderProtocol]? = nil,
-        refreshInterval: TimeInterval = 60,
+        refreshInterval: TimeInterval? = nil,
         historyStore: UsageHistoryStoreProtocol = UsageHistoryStore()
     ) {
-        self.refreshInterval = refreshInterval
+        self.observesUserRefreshInterval = providers == nil && refreshInterval == nil
+        self.refreshInterval = refreshInterval ?? Self.resolvedRefreshInterval()
         self.providers = providers ?? Self.buildProviders()
         self.historyStore = historyStore
 
@@ -35,18 +37,16 @@ final class UsageViewModel: ObservableObject {
         }
     }
 
-    func startMonitoring() {
-        // Initial fetch
-        Task { await fetchAllUsage() }
+    /// Settings picker values: 30, 60, 120, 300. Anything else falls back to 60.
+    static func resolvedRefreshInterval(in defaults: UserDefaults = .standard) -> TimeInterval {
+        let stored = defaults.double(forKey: "refreshInterval")
+        let allowed: Set<TimeInterval> = [30, 60, 120, 300]
+        return allowed.contains(stored) ? stored : 60
+    }
 
-        // Periodic refresh
-        timerCancellable = Timer.publish(every: refreshInterval, on: .main, in: .common)
-            .autoconnect()
-            .sink { [weak self] _ in
-                Task { [weak self] in
-                    await self?.fetchAllUsage()
-                }
-            }
+    func startMonitoring() {
+        Task { await fetchAllUsage() }
+        restartTimer()
     }
 
     func stopMonitoring() {
@@ -55,8 +55,23 @@ final class UsageViewModel: ObservableObject {
     }
 
     func rebuildProviders() {
+        if observesUserRefreshInterval {
+            refreshInterval = Self.resolvedRefreshInterval()
+        }
         providers = Self.buildProviders()
+        restartTimer()
         Task { await fetchAllUsage() }
+    }
+
+    private func restartTimer() {
+        timerCancellable?.cancel()
+        timerCancellable = Timer.publish(every: refreshInterval, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in
+                Task { [weak self] in
+                    await self?.fetchAllUsage()
+                }
+            }
     }
 
     @discardableResult
@@ -130,7 +145,9 @@ final class UsageViewModel: ObservableObject {
             // A provider can be individually stuck while the others refresh
             // fine. An expired Claude sign-in is the common case, and it is
             // worth naming: the fix is to run Claude Code, not to wait.
-            lastError = Self.credentialStatusMessage()
+            lastError = Self.credentialStatusMessage(
+                claudeEnabled: providers.contains { $0.serviceType == .claude }
+            )
         }
 
         guard !successfulResults.isEmpty else { return outcomes }
@@ -141,12 +158,24 @@ final class UsageViewModel: ObservableObject {
 
     /// A non-blocking note about a credential that has gone stale, or `nil`
     /// when nothing needs saying. Injectable so tests never touch the Keychain.
+    ///
+    /// Only an **expired** Claude sign-in is worth a footer warning, and only
+    /// when Claude usage is enabled. A missing credential is normal when the
+    /// user has not installed Claude Code; it must not paint the status item
+    /// as an error while other providers are healthy.
     nonisolated(unsafe) static var credentialStatusProvider: @Sendable () -> String? = {
         ClaudeUsageProvider.credentialExpiry().statusMessage
     }
 
-    static func credentialStatusMessage() -> String? {
-        credentialStatusProvider()
+    static func credentialStatusMessage(
+        claudeEnabled: Bool = UserDefaults.standard.bool(forKey: "claudeEnabled", defaultValue: true)
+    ) -> String? {
+        guard claudeEnabled else { return nil }
+        let message = credentialStatusProvider()
+        if message == ClaudeCredentialState.missing.statusMessage {
+            return nil
+        }
+        return message
     }
 
     private static func sortIndex(for service: ServiceType) -> Int {

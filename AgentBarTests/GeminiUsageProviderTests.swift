@@ -21,7 +21,7 @@ final class GeminiUsageProviderTests: XCTestCase {
         super.tearDown()
     }
 
-    func testCountsPromptRequestsExcludingCommands() async throws {
+    func testCountsUserTurnsWithoutReadingPromptText() async throws {
         let now = Date(timeIntervalSince1970: 1_770_000_000) // 2026-01-15T08:00:00Z
         try writeLogs([
             #"{"sessionId":"s","messageId":0,"type":"user","message":"Build me a parser","timestamp":"\#(iso8601(now.addingTimeInterval(-30)))"}"#,
@@ -43,10 +43,33 @@ final class GeminiUsageProviderTests: XCTestCase {
 
         XCTAssertEqual(usage.service, .gemini)
         XCTAssertEqual(usage.fiveHourUsage.unit, .requests)
-        // Daily window: "Build me a parser" (-30s) + "Summarize this file" (-2h) = 2
-        // "Old request" (-30h) is outside the Pacific day
-        XCTAssertEqual(usage.fiveHourUsage.used, 2)
+        // Daily window counts every `type=user` event with a timestamp, including
+        // slash-commands, because prompt text is not decoded.
+        XCTAssertEqual(usage.fiveHourUsage.used, 4)
         XCTAssertNil(usage.weeklyUsage)
+    }
+
+    func testCountsUserTurnsWhenMessageFieldIsAbsent() async throws {
+        let now = Date(timeIntervalSince1970: 1_770_000_000)
+        try writeLogs([
+            #"{"sessionId":"s","type":"user","timestamp":"\#(iso8601(now.addingTimeInterval(-30)))"}"#,
+            #"{"sessionId":"s","type":"assistant","timestamp":"\#(iso8601(now.addingTimeInterval(-20)))"}"#
+        ])
+
+        let provider = GeminiUsageProvider(
+            logsRootDir: tempDir,
+            dailyRequestLimit: 1_000,
+            nowProvider: { now },
+            defaults: testDefaults
+        )
+
+        let usage = try await provider.fetchUsage()
+        XCTAssertEqual(usage.fiveHourUsage.used, 1)
+    }
+
+    func testLogRecordAllowlistExcludesPromptText() {
+        XCTAssertEqual(GeminiLogRecord.allowedKeys, ["type", "timestamp"])
+        XCTAssertFalse(GeminiLogRecord.allowedKeys.contains("message"))
     }
 
     func testComputesResetTimes() async throws {

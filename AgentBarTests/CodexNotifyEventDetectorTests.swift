@@ -43,6 +43,7 @@ final class CodexNotifyEventDetectorTests: XCTestCase {
 
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(events.first?.type, .permissionRequired)
+        XCTAssertNil(events.first?.message)
     }
 
     func testDetectsDecisionRequiredEventFromAgentMessageQuestion() async throws {
@@ -57,6 +58,7 @@ final class CodexNotifyEventDetectorTests: XCTestCase {
 
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(events.first?.type, .decisionRequired)
+        XCTAssertNil(events.first?.message)
     }
 
     func testIgnoresEventsAtOrBeforeWatermark() async throws {
@@ -96,7 +98,7 @@ final class CodexNotifyEventDetectorTests: XCTestCase {
         XCTAssertEqual(events.first?.type, .taskCompleted)
     }
 
-    func testDetectsPermissionRequiredFromMalformedArgumentsContainingEscalation() async throws {
+    func testIgnoresMalformedArgumentsEvenIfTheyMentionEscalation() async throws {
         let file = try makeSessionFile(named: "rollout-permission-malformed.jsonl")
         let line = #"""
         {"timestamp":"2026-02-15T10:00:00Z","type":"response_item","payload":{"type":"function_call","arguments":"{\"cmd\":\"xcodebuild test\",\n\t\"sandbox_permissions\" : \"require_escalated\""}}
@@ -106,8 +108,7 @@ final class CodexNotifyEventDetectorTests: XCTestCase {
         let detector = CodexNotifyEventDetector(sessionsDir: tempDir)
         let events = await detector.detectEvents(since: Date(timeIntervalSince1970: 0))
 
-        XCTAssertEqual(events.count, 1)
-        XCTAssertEqual(events.first?.type, .permissionRequired)
+        XCTAssertTrue(events.isEmpty)
     }
 
     func testDoesNotDetectPermissionRequiredWithoutEscalationFlag() async throws {
@@ -562,7 +563,7 @@ final class AgentNotifyNotificationServiceTests: XCTestCase {
         )
     }
 
-    func testPostUsesServiceTitleAndMessagePreviewWhenEnabled() async throws {
+    func testPostNeverIncludesMessagePreviewEvenWhenLegacyFlagIsEnabled() async throws {
         let suiteName = "AgentBarTests.AgentNotifyNotificationService.Preview.\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             XCTFail("Failed to create UserDefaults suite")
@@ -590,7 +591,7 @@ final class AgentNotifyNotificationServiceTests: XCTestCase {
 
         XCTAssertEqual(
             recorder.contents(),
-            [NotificationContent(title: "OpenAI Codex", body: "Input required: Should I proceed with the schema migration?")]
+            [NotificationContent(title: "OpenAI Codex", body: "Input required: Agent is waiting for your input.")]
         )
     }
 

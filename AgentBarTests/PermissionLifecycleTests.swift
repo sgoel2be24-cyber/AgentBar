@@ -171,6 +171,7 @@ final class PermissionLifecycleTests: XCTestCase {
     func testBroadScopeRequiresSecondConfirmationAndDenyKeepsFocus() {
         let broad = pendingRequest(commandPreview: "sudo rm -rf /tmp/build-cache")
         XCTAssertTrue(broad.requiresSecondConfirmation)
+        XCTAssertNil(broad.commandPreview)
         XCTAssertEqual(broad.defaultFocusedDecision, .deny)
 
         let lowRisk = pendingRequest(

@@ -3,9 +3,9 @@ import Foundation
 /// Wires the actor-owned reducer to the three `@MainActor` stores.
 ///
 /// Adapters push normalized events in; the coordinator pulls one consistent
-/// snapshot out and fans it to the session, permission, and quota stores. No live
-/// integration is attached yet — the only sources today are the legacy usage
-/// providers and the in-app fixtures.
+/// snapshot out and fans it to the session, permission, and quota stores.
+/// Production attaches Codex/Claude hooks, desktop journals, Cursor, Buzz,
+/// Antigravity, and the Codex App Server observer from `AppDelegate`.
 @MainActor
 final class AgentBarStateCoordinator {
     let sessionStore: AgentSessionStore
