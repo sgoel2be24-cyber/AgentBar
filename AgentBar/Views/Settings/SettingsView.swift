@@ -31,8 +31,6 @@ struct SettingsView: View {
     @AppStorage("codexWeeklyLimit") private var codexWeeklyLimit: Double = 100_000_000
     @AppStorage(CodexObserverSettings.enabledKey) private var codexAppServerObserverEnabled = true
 
-    @AppStorage("geminiEnabled") private var geminiEnabled = true
-    @AppStorage("geminiDailyLimit") private var geminiDailyLimit: Double = 1_000
 
 
     @AppStorage("cursorEnabled") private var cursorEnabled = true
@@ -273,29 +271,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Google Gemini") {
-                Toggle("Enabled", isOn: $geminiEnabled)
-                    .onChange(of: geminiEnabled) { _ in
-                        notifyLimitsChanged()
-                    }
-
-                HStack {
-                    Text("Daily request limit:")
-                    TextField("", value: $geminiDailyLimit, format: .number)
-                        .frame(width: 120)
-                    Text("requests")
-                        .foregroundStyle(.secondary)
-                }
-                .onChange(of: geminiDailyLimit) { _ in
-                    notifyLimitsChanged()
-                }
-
-                Text("Usage is derived from local Gemini logs in ~/.gemini/tmp")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-Section("Cursor") {
+            Section("Cursor") {
                 Toggle("Enabled", isOn: $cursorEnabled)
                     .onChange(of: cursorEnabled) { _ in
                         notifyLimitsChanged()
@@ -346,11 +322,11 @@ Section("Cursor") {
             // ViewBuilder limit as providers are added.
             Group {
             Section("Hermes") {
-                Toggle("Show Hermes sessions", isOn: $hermesSessionsEnabled)
+                Toggle("Show Hermes", isOn: $hermesSessionsEnabled)
                     .onChange(of: hermesSessionsEnabled) { _ in
                         notifySessionObserverSettingsChanged()
                     }
-                Text("Reads Hermes session leases and verifies their processes. Open sessions are shown without claiming that a turn is running. Conversations and credentials are never read.")
+                Text("Shows the latest desktop model and recorded token usage, even without a terminal session. Live process and turn leases distinguish open sessions from working turns. Conversation content and credentials are never read.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

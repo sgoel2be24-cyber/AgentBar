@@ -322,7 +322,7 @@ private struct PopoverScrollContent: View {
 
     private var plan: PopoverContentPlan {
         PopoverContentPlan(
-            hasActivityContent: AgentSectionsView.hasContent(
+            hasActivityContent: sessionStore.hermesOverview != nil || AgentSectionsView.hasContent(
                 attentionSessions: sessionStore.attentionSessions.count,
                 workingSessions: sessionStore.workingSessions.count,
                 outstandingPermissions: permissionStore.outstanding.count,
@@ -352,6 +352,34 @@ private struct PopoverScrollContent: View {
             quotaStore: quotaStore,
             approvalCoordinator: approvalCoordinator
         )
+        if let hermes = sessionStore.hermesOverview {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Hermes").font(.headline)
+                    Spacer()
+                    Text(hermes.desktopRunning ? "Desktop open" : "Desktop closed")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let latest = hermes.latest {
+                    Text(latest.modelName.isEmpty ? "Model unavailable" : latest.modelName)
+                        .font(.subheadline).lineLimit(2)
+                    Text(latest.usageSummary).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text(hermes.isStale ? "Saved session · refresh unavailable" : "Latest desktop session")
+                        Spacer()
+                        Text(latest.updatedAt, style: .relative)
+                    }.font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text(hermes.isStale ? "Session details temporarily unavailable" : "Start a chat in Hermes to see its model and token usage")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 10).fill(.regularMaterial)
+            )
+            .accessibilityElement(children: .combine)
+        }
         // 2. Usage & limits — no divider above it; with no active-agent content
         //    it is already the first thing in the popover.
         UsageAndLimitsSection(

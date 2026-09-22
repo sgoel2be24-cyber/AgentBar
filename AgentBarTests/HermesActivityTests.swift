@@ -1,4 +1,5 @@
 import XCTest
+import SQLite3
 @testable import AgentBar
 
 final class HermesActivityTests: XCTestCase {
@@ -64,6 +65,75 @@ final class HermesActivityTests: XCTestCase {
         try Data("[]".utf8).write(to: url)
         let closed = await scanner.scan(at: Date())
         XCTAssertEqual(closed.count, 1)
+    }
+
+    private func database(beside registryURL: URL) throws -> URL {
+        let url = registryURL.deletingLastPathComponent().appendingPathComponent("state.db")
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = """
+        CREATE TABLE sessions(id TEXT, source TEXT, model TEXT, input_tokens INTEGER,
+        output_tokens INTEGER, message_count INTEGER, tool_call_count INTEGER,
+        last_activity_at REAL, started_at REAL, hidden INTEGER, archived INTEGER);
+        CREATE TABLE session_turn_leases(conversation_id TEXT, expires_at REAL);
+        INSERT INTO sessions VALUES('s1','desktop','accounts/fireworks/routers/kimi-k3-fast',
+        13775,35,2,0,100,90,0,0);
+        INSERT INTO session_turn_leases VALUES('s1',200);
+        """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        return url
+    }
+
+    func testDesktopOverviewExistsWithoutCommandOrLease() async throws {
+        let url = try registry("[]")
+        let db = try database(beside: url)
+        let scanner = HermesActivityScanner(registryURL: url, databaseURL: db, isAlive: { _ in false })
+        let events = await scanner.scan(at: Date(timeIntervalSince1970: 300), desktopRunning: true)
+        guard case .hermesOverviewObserved(let overview) = events.first?.payload else {
+            return XCTFail("Missing persistent Hermes overview")
+        }
+        XCTAssertEqual(overview?.latest?.modelName, "kimi-k3-fast")
+        XCTAssertEqual(overview?.latest?.inputTokens, 13775)
+        XCTAssertEqual(overview?.latest?.outputTokens, 35)
+        XCTAssertEqual(overview?.latest?.working, false)
+        XCTAssertEqual(overview?.desktopRunning, true)
+        let closed = await scanner.scan(at: Date(timeIntervalSince1970: 301), desktopRunning: false)
+        guard case .hermesOverviewObserved(let saved) = closed.first?.payload else { return XCTFail() }
+        XCTAssertNotNil(saved?.latest)
+        XCTAssertEqual(saved?.desktopRunning, false)
+    }
+
+    func testSessionDetailsUpdateAndExpiredTurnReturnsToOpen() async throws {
+        let url = try registry("[\(entry)]")
+        let db = try database(beside: url)
+        let scanner = HermesActivityScanner(registryURL: url, databaseURL: db, isAlive: { _ in true })
+        let active = await scanner.scan(at: Date(timeIntervalSince1970: 150))
+        let sessions = active.compactMap { event -> AgentSession? in
+            if case .sessionObserved(let session) = event.payload { return session }; return nil
+        }
+        XCTAssertEqual(sessions.first?.state, .working)
+        XCTAssertEqual(sessions.first?.model?.displayName, "kimi-k3-fast")
+        XCTAssertTrue(sessions.first?.currentActivity?.contains("13,775") == true)
+        let idle = await scanner.scan(at: Date(timeIntervalSince1970: 201))
+        let idleSessions = idle.compactMap { event -> AgentSession? in
+            if case .sessionObserved(let session) = event.payload { return session }; return nil
+        }
+        XCTAssertEqual(idleSessions.first?.state, .inactive)
+        let repeated = await scanner.scan(at: Date(timeIntervalSince1970: 202))
+        XCTAssertTrue(repeated.isEmpty)
+    }
+
+    func testCorruptDatabasePreservesOverviewAsStale() async throws {
+        let url = try registry("[]")
+        let db = try database(beside: url)
+        let scanner = HermesActivityScanner(registryURL: url, databaseURL: db)
+        _ = await scanner.scan(at: Date())
+        try Data("corrupted".utf8).write(to: db)
+        let events = await scanner.scan(at: Date())
+        guard case .hermesOverviewObserved(let overview) = events.first?.payload else { return XCTFail() }
+        XCTAssertEqual(overview?.isStale, true)
+        XCTAssertEqual(overview?.latest?.modelName, "kimi-k3-fast")
     }
 
     func testRejectsReusedPIDAndInvalidPID() throws {

@@ -244,8 +244,7 @@ final class UsageViewModel: ObservableObject {
 
     // MARK: - Provider Factory
 
-    private static func buildProviders() -> [any UsageProviderProtocol] {
-        let defaults = UserDefaults.standard
+    static func buildProviders(defaults: UserDefaults = .standard) -> [any UsageProviderProtocol] {
         var providers: [any UsageProviderProtocol] = []
 
         if isEnabled("claudeEnabled", in: defaults) {
@@ -259,13 +258,6 @@ final class UsageViewModel: ObservableObject {
                 weeklyTokenLimit: codexLimits.weekly
             ))
         }
-
-        if isEnabled("geminiEnabled", in: defaults) {
-            providers.append(GeminiUsageProvider(
-                dailyRequestLimit: geminiDailyLimit(in: defaults)
-            ))
-        }
-
 
         if isEnabled("cursorEnabled", in: defaults) {
             providers.append(CursorUsageProvider(
@@ -296,10 +288,6 @@ final class UsageViewModel: ObservableObject {
         }
 
         return (plan.fiveHourTokenLimit, plan.weeklyTokenLimit)
-    }
-
-    private static func geminiDailyLimit(in defaults: UserDefaults) -> Double {
-        defaults.double(forKey: "geminiDailyLimit").nonZero ?? 1_000
     }
 
     private static func cursorMonthlyLimit(in defaults: UserDefaults) -> Double {

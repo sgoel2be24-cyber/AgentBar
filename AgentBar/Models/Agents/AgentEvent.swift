@@ -34,6 +34,7 @@ struct AgentEvent: Identifiable, Hashable, Sendable {
         case permissionResolvedElsewhere(requestID: RequestID)
         /// A provider-shaped quota refresh.
         case quotaObserved(ProviderQuotaSnapshot)
+        case hermesOverviewObserved(HermesOverview?)
         /// Install/trust/runtime health for one adapter.
         case integrationHealthChanged(IntegrationHealth)
     }
@@ -47,7 +48,7 @@ struct AgentEvent: Identifiable, Hashable, Sendable {
         case .sessionEnded(let sessionID, _): sessionID
         case .permissionRequested(let request): request.sessionID
         case .permissionOutcomeObserved, .permissionResolvedElsewhere: nil
-        case .quotaObserved, .integrationHealthChanged: nil
+        case .quotaObserved, .integrationHealthChanged, .hermesOverviewObserved: nil
         }
     }
 }

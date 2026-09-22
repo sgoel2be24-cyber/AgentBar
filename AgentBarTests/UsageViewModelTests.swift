@@ -5,6 +5,14 @@ import Security
 @MainActor
 final class UsageViewModelTests: XCTestCase {
 
+    func testGeminiIsExcludedEvenWithPreviouslyEnabledPreference() {
+        let name = "AgentBarTests.GeminiRemoval.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: "geminiEnabled")
+        XCTAssertFalse(UsageViewModel.buildProviders(defaults: defaults).contains { $0.serviceType == .gemini })
+    }
+
     func testOverlappingRefreshesShareOneProviderRequest() async {
         let provider = ControlledUsageProvider()
         let vm = UsageViewModel(providers: [provider])

@@ -7,6 +7,7 @@ import Combine
 /// and never mutates state itself. The actor-owned reducer remains the only writer.
 @MainActor
 final class AgentSessionStore: ObservableObject {
+    @Published private(set) var hermesOverview: HermesOverview?
     @Published private(set) var attentionSessions: [AgentSession] = []
     @Published private(set) var workingSessions: [AgentSession] = []
     @Published private(set) var openSessions: [AgentSession] = []
@@ -28,6 +29,7 @@ final class AgentSessionStore: ObservableObject {
     }
 
     func apply(_ state: AgentBarState) {
+        hermesOverview = state.hermesOverview
         attentionSessions = state.attentionSessions
         workingSessions = state.workingSessions
         openSessions = state.recentSessions.filter { $0.provider == .hermes && $0.state == .inactive }

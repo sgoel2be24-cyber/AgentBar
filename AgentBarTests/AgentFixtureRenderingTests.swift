@@ -167,12 +167,19 @@ final class AgentFixtureRenderingTests: XCTestCase {
     func testHermesOpenSessionAndClaudeRecoveryRenderTogether() {
         let session = AgentSession(
             id: SessionID("hermes.preview"), provider: .hermes, harness: .hermes,
-            displayName: "Hermes", state: .inactive,
-            currentActivity: "Open session · turn activity unavailable",
+            displayName: "Hermes",
+            model: ModelIdentity(identifier: "kimi-k3-fast", displayName: "kimi-k3-fast",
+                                 provenance: .localSessionMetadata, observedAt: now),
+            state: .inactive, currentActivity: "13,775 in · 35 out · 2 messages",
             updatedAt: now,
             source: SourceProvenance(confidence: .estimated, integration: .hermesLocalSessions, observedAt: now)
         )
-        let coordinator = AgentBarStateCoordinator.seeded(with: AgentBarState(sessions: [session.id: session]))
+        var state = AgentBarState(sessions: [session.id: session])
+        state.hermesOverview = HermesOverview(desktopRunning: true,
+            latest: HermesSessionMetadata(id: "desktop", source: "desktop", model: "kimi-k3-fast",
+                inputTokens: 13775, outputTokens: 35, messages: 2, tools: 0,
+                updatedAt: now, working: false))
+        let coordinator = AgentBarStateCoordinator.seeded(with: state)
         let model = UsageViewModel(providers: [])
         model.usageData = [UsageData(service: .claude, fiveHourUsage: .zero,
                                      weeklyUsage: nil, lastUpdated: now, isAvailable: false)]
