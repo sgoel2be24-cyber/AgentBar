@@ -706,7 +706,7 @@ struct UsageAmountSlotView: View {
             .accessibilityLabel(Self.accessibilityLabel(for: slot))
     }
 
-    static func accessibilityLabel(for slot: UsageAmountSlot) -> String {
+    nonisolated static func accessibilityLabel(for slot: UsageAmountSlot) -> String {
         switch slot {
         case .pair(let text, let isEstimated):
             return isEstimated ? "estimated \(text)" : text
