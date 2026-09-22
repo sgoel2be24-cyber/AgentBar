@@ -371,9 +371,11 @@ struct LiveAgentCard: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(session.harness.displayName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if (session.projectName ?? session.displayName) != session.harness.displayName {
+                        Text(session.harness.displayName)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
                 stateBadge
@@ -422,7 +424,7 @@ struct LiveAgentCard: View {
                         .frame(width: 12, height: 12)
                         .tint(theme.accent)
                 } else {
-                    Image(systemName: session.state.symbolName)
+                    Image(systemName: session.stateSymbolName)
                         .font(.system(size: 9))
                         .foregroundStyle(AgentStateStyle.color(for: session.state))
                         .frame(width: 12)
@@ -460,7 +462,7 @@ struct LiveAgentCard: View {
     /// The state chip follows provider identity while an agent is progressing on
     /// its own, and the semantic attention colour the moment it is not.
     private var stateBadge: some View {
-        Label(session.stateLabel, systemImage: session.state.symbolName)
+        Label(session.stateLabel, systemImage: session.stateSymbolName)
             .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(theme.accent)
             .padding(.horizontal, 6)
@@ -546,7 +548,7 @@ struct AgentSessionRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            Image(systemName: session.state.symbolName)
+            Image(systemName: session.stateSymbolName)
                 .font(.system(size: 10))
                 .foregroundStyle(AgentStateStyle.color(for: session.state))
                 .frame(width: 12)
@@ -633,7 +635,7 @@ struct RecentSessionRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: session.state.symbolName)
+            Image(systemName: session.stateSymbolName)
                 .font(.system(size: 9))
                 .foregroundStyle(AgentStateStyle.color(for: session.state))
                 .frame(width: 12)

@@ -470,7 +470,8 @@ struct UsageAndLimitsSection: View {
         if let peak = [exactPeak, legacyPeak].compactMap({ $0 }).max() {
             return "peak \(Int(peak.rounded()))%"
         }
-        return "\(quotaStore.chips.count + rows.count) providers"
+        let count = Set(quotaStore.chips.map(\.provider) + rows.map { ProviderID($0.service) }).count
+        return "\(count) \(count == 1 ? "provider" : "providers")"
     }
 }
 

@@ -15,6 +15,8 @@ final class UsageViewModel: ObservableObject {
     private let historyStore: UsageHistoryStoreProtocol
     private var refreshInterval: TimeInterval
     private let observesUserRefreshInterval: Bool
+    private var refreshTask: Task<[ManualRefreshOutcome], Never>?
+    private var refreshID: UUID?
     private var timerCancellable: AnyCancellable?
     private var limitsCancellable: AnyCancellable?
     init(
@@ -50,11 +52,13 @@ final class UsageViewModel: ObservableObject {
     }
 
     func stopMonitoring() {
+        cancelRefresh()
         timerCancellable?.cancel()
         timerCancellable = nil
     }
 
     func rebuildProviders() {
+        cancelRefresh()
         if observesUserRefreshInterval {
             refreshInterval = Self.resolvedRefreshInterval()
         }
@@ -74,10 +78,32 @@ final class UsageViewModel: ObservableObject {
             }
     }
 
+    private func cancelRefresh() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshID = nil
+        isLoading = false
+    }
+
     @discardableResult
     func fetchAllUsage() async -> [ManualRefreshOutcome] {
+        // Timer and manual refresh share a single request batch.
+        if let refreshTask { return await refreshTask.value }
+        let id = UUID()
+        refreshID = id
         isLoading = true
-        defer { isLoading = false }
+        let task = Task { await self.performFetch(id: id) }
+        refreshTask = task
+        let outcomes = await task.value
+        if refreshID == id {
+            refreshTask = nil
+            refreshID = nil
+            isLoading = false
+        }
+        return outcomes
+    }
+
+    private func performFetch(id: UUID) async -> [ManualRefreshOutcome] {
 
         let lastKnown = Dictionary(
             usageData.map { ($0.service, $0) },
@@ -142,6 +168,10 @@ final class UsageViewModel: ObservableObject {
         results.sort { a, b in
             Self.sortIndex(for: a.service) < Self.sortIndex(for: b.service)
         }
+
+        // A settings change or stop invalidates this batch even if a provider
+        // ignores cancellation and returns a late response.
+        guard !Task.isCancelled, refreshID == id else { return [] }
 
         usageData = results
         if let credentialMessage = Self.credentialStatusMessage(
