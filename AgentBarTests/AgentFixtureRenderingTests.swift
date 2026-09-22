@@ -164,6 +164,41 @@ final class AgentFixtureRenderingTests: XCTestCase {
         }
     }
 
+    func testHermesOpenSessionAndClaudeRecoveryRenderTogether() {
+        let session = AgentSession(
+            id: SessionID("hermes.preview"), provider: .hermes, harness: .hermes,
+            displayName: "Hermes",
+            model: ModelIdentity(identifier: "kimi-k3-fast", displayName: "kimi-k3-fast",
+                                 provenance: .localSessionMetadata, observedAt: now),
+            state: .inactive, currentActivity: "13,775 in · 35 out · 2 messages",
+            updatedAt: now,
+            source: SourceProvenance(confidence: .estimated, integration: .hermesLocalSessions, observedAt: now)
+        )
+        var state = AgentBarState(sessions: [session.id: session])
+        state.hermesOverview = HermesOverview(desktopRunning: true,
+            latest: HermesSessionMetadata(id: "desktop", source: "desktop", model: "kimi-k3-fast",
+                inputTokens: 13775, outputTokens: 35, messages: 2, tools: 0,
+                updatedAt: now, working: false))
+        let coordinator = AgentBarStateCoordinator.seeded(with: state)
+        let model = UsageViewModel(providers: [])
+        model.usageData = [UsageData(service: .claude, fiveHourUsage: .zero,
+                                     weeklyUsage: nil, lastUpdated: now, isAvailable: false)]
+        model.lastError = ClaudeCredentialState.missing.statusMessage
+        let host = NSHostingView(rootView: DetailPopoverView(viewModel: model, agentCoordinator: coordinator))
+        host.frame = NSRect(origin: .zero, size: DetailPopoverView.contentSize)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(coordinator.sessionStore.openSessions.count, 1)
+        XCTAssertTrue(AgentSectionsView.hasContent(attentionSessions: 0, workingSessions: 0,
+                                                  outstandingPermissions: 0, openSessions: 1))
+        XCTAssertEqual(host.fittingSize.width, DetailPopoverView.contentSize.width)
+        XCTAssertNotNil(findScrollView(in: host))
+        let environment = ProcessInfo.processInfo.environment
+        if environment["TEST_RUNNER_AGENTBAR_WRITE_RELIABILITY_SCREENSHOT"] == "1"
+            || environment["AGENTBAR_WRITE_RELIABILITY_SCREENSHOT"] == "1" {
+            writeReadmeScreenshot(from: host, filename: "reliability-preview.png")
+        }
+    }
+
     func testEmptyCoordinatorRendersNothingSoReleaseBehaviourIsUnchanged() {
         let coordinator = AgentBarStateCoordinator()
         let view = AgentSectionsView(
@@ -192,7 +227,7 @@ final class AgentFixtureRenderingTests: XCTestCase {
         return nil
     }
 
-    private func writeReadmeScreenshot(from hostingView: NSView) {
+    private func writeReadmeScreenshot(from hostingView: NSView, filename: String = "screenshot.png") {
         hostingView.appearance = NSAppearance(named: .darkAqua)
         let frame = NSRect(origin: .zero, size: DetailPopoverView.contentSize)
         hostingView.frame = frame
@@ -222,7 +257,7 @@ final class AgentFixtureRenderingTests: XCTestCase {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("docs/assets/screenshot.png")
+            .appendingPathComponent("docs/assets/\(filename)")
         do {
             try png.write(to: url)
         } catch {

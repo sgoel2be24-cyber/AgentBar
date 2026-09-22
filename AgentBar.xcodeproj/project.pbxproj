@@ -61,7 +61,9 @@
 		DB00000000000000000003EA /* BuzzAgentMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EA /* BuzzAgentMapper.swift */; };
 		DB00000000000000000003EB /* BuzzAgentReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EB /* BuzzAgentReader.swift */; };
 		DB00000000000000000003EC /* BuzzAgentObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB00000000000000000003EC /* BuzzAgentObserver.swift */; };
+		50CD7DDB78A04437BD532262 /* HermesActivityObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50F3055BD224919950659C2 /* HermesActivityObserver.swift */; };
 		DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001010 /* BuzzAgentTests.swift */; };
+		E4B8A31CCE524F3DAECD7465 /* HermesActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194C404D966149DBBC3D59D9 /* HermesActivityTests.swift */; };
 		DB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */; };
 		DB0000000000000000001030 /* AgentActivityTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001030 /* AgentActivityTracker.swift */; };
 		DB0000000000000000001040 /* AgentActivityTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000001040 /* AgentActivityTrackerTests.swift */; };
@@ -229,7 +231,9 @@
 		CB00000000000000000003EA /* BuzzAgentMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentMapper.swift; sourceTree = "<group>"; };
 		CB00000000000000000003EB /* BuzzAgentReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentReader.swift; sourceTree = "<group>"; };
 		CB00000000000000000003EC /* BuzzAgentObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentObserver.swift; sourceTree = "<group>"; };
+		D50F3055BD224919950659C2 /* HermesActivityObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermesActivityObserver.swift; sourceTree = "<group>"; };
 		CB0000000000000000001010 /* BuzzAgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuzzAgentTests.swift; sourceTree = "<group>"; };
+		194C404D966149DBBC3D59D9 /* HermesActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermesActivityTests.swift; sourceTree = "<group>"; };
 		CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStartIsNotWorkingTests.swift; sourceTree = "<group>"; };
 		CB0000000000000000001030 /* AgentActivityTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agents/AgentActivityTracker.swift; sourceTree = "<group>"; };
 		CB0000000000000000001040 /* AgentActivityTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivityTrackerTests.swift; sourceTree = "<group>"; };
@@ -492,6 +496,7 @@
 			children = (
 				CC000000000000000000044F /* AntigravityActivityObserver.swift */,
 				CB00000000000000000003EC /* BuzzAgentObserver.swift */,
+				D50F3055BD224919950659C2 /* HermesActivityObserver.swift */,
 				CA000000000000000000038A /* CursorDesktopActivityObserver.swift */,
 				E40000000000000000000001 /* DesktopAgentActivityObserver.swift */,
 				3E13364F71D89961DEF607D2 /* AgentNotifyEventDetectorProtocol.swift */,
@@ -641,6 +646,7 @@
 				CB0000000000000000001040 /* AgentActivityTrackerTests.swift */,
 				CB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift */,
 				CB0000000000000000001010 /* BuzzAgentTests.swift */,
+				194C404D966149DBBC3D59D9 /* HermesActivityTests.swift */,
 				CA0000000000000000000995 /* StatusBarTintTests.swift */,
 				CA0000000000000000000990 /* CodexWindowClassificationTests.swift */,
 				CA0000000000000000000985 /* ClaudeSessionStatusTests.swift */,
@@ -836,6 +842,7 @@
 				DB0000000000000000001040 /* AgentActivityTrackerTests.swift in Sources */,
 				DB0000000000000000001020 /* SessionStartIsNotWorkingTests.swift in Sources */,
 				DB0000000000000000001010 /* BuzzAgentTests.swift in Sources */,
+				E4B8A31CCE524F3DAECD7465 /* HermesActivityTests.swift in Sources */,
 				DA0000000000000000000995 /* StatusBarTintTests.swift in Sources */,
 				DA0000000000000000000990 /* CodexWindowClassificationTests.swift in Sources */,
 				DA0000000000000000000985 /* ClaudeSessionStatusTests.swift in Sources */,
@@ -924,6 +931,7 @@
 				DB00000000000000000003EA /* BuzzAgentMapper.swift in Sources */,
 				DB00000000000000000003EB /* BuzzAgentReader.swift in Sources */,
 				DB00000000000000000003EC /* BuzzAgentObserver.swift in Sources */,
+				50CD7DDB78A04437BD532262 /* HermesActivityObserver.swift in Sources */,
 				DA00000000000000000003CA /* PermissionMaintenancePolicy.swift in Sources */,
 				DA0000000000000000000385 /* CursorAccountModels.swift in Sources */,
 				DA0000000000000000000386 /* CursorQuotaMapper.swift in Sources */,

@@ -25,7 +25,7 @@ enum ClaudeCredentialState: String, Hashable, Sendable, CaseIterable {
         switch self {
         case .valid: nil
         case .expired: "Claude sign-in expired — run `claude` in a terminal to refresh"
-        case .missing: "Claude Code sign-in not found"
+        case .missing: "Claude usage unavailable — run `claude auth login` in a terminal"
         }
     }
 
@@ -155,11 +155,11 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
     }
 
     func isConfigured() async -> Bool {
-        credentialProvider() != nil
+        credentialProvider()?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
     func fetchUsage() async throws -> UsageData {
-        guard let token = credentialProvider() else {
+        guard let token = credentialProvider()?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty else {
             return try cachedOrThrow(APIError.unauthorized)
         }
 
@@ -190,10 +190,14 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
                 return try cachedOrThrow(error)
             }
 
-            usageResponse = (try? JSONDecoder().decode(ClaudeUsageResponse.self, from: data))
-                ?? ClaudeUsageResponse()
+            usageResponse = try JSONDecoder().decode(ClaudeUsageResponse.self, from: data)
         } catch {
             return try cachedOrThrow(error)
+        }
+
+        guard usageResponse.mergedWindow(for: "five_hour") != nil
+            || usageResponse.mergedWindow(for: "seven_day") != nil else {
+            return try cachedOrThrow(APIError.invalidResponse)
         }
 
         let fiveHour = resolveMetric(
@@ -208,13 +212,23 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         let planName = (defaults.string(forKey: "claudePlan")
             .flatMap { ClaudePlan(rawValue: $0) } ?? .pro).rawValue
 
+        let isStale = fiveHour.isStale || sevenDay.isStale
+        let observedAt: Date
+        if isStale {
+            observedAt = (defaults.object(forKey: "claudeUsageCache.observedAt") as? Double)
+                .map(Date.init(timeIntervalSince1970:)) ?? .distantPast
+        } else {
+            observedAt = Date()
+            defaults.set(observedAt.timeIntervalSince1970, forKey: "claudeUsageCache.observedAt")
+        }
         return UsageData(
             service: .claude,
-            fiveHourUsage: fiveHour,
-            weeklyUsage: sevenDay,
-            lastUpdated: Date(),
+            fiveHourUsage: fiveHour.metric,
+            weeklyUsage: sevenDay.metric.total > 0 ? sevenDay.metric : nil,
+            lastUpdated: observedAt,
             isAvailable: true,
-            planName: planName
+            planName: planName,
+            isStale: isStale
         )
     }
 
@@ -228,26 +242,28 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
 
         guard fiveHour != nil || sevenDay != nil else { throw error }
 
-        let zeroPercent = UsageMetric(used: 0, total: 100, unit: .percent, resetTime: nil)
+        let zeroPercent = UsageMetric(used: 0, total: 0, unit: .percent, resetTime: nil)
         let planName = (defaults.string(forKey: "claudePlan")
             .flatMap { ClaudePlan(rawValue: $0) } ?? .pro).rawValue
 
         return UsageData(
             service: .claude,
             fiveHourUsage: fiveHour ?? zeroPercent,
-            weeklyUsage: sevenDay ?? zeroPercent,
-            lastUpdated: Date(),
+            weeklyUsage: sevenDay,
+            lastUpdated: (defaults.object(forKey: "claudeUsageCache.observedAt") as? Double)
+                .map(Date.init(timeIntervalSince1970:)) ?? .distantPast,
             isAvailable: true,
-            planName: planName
+            planName: planName,
+            isStale: true
         )
     }
 
-    private func resolveMetric(window: ClaudeUsageWindow?, cacheKey: String) -> UsageMetric {
+    private func resolveMetric(window: ClaudeUsageWindow?, cacheKey: String) -> (metric: UsageMetric, isStale: Bool) {
         let now = Date()
         let cached = validCachedMetric(forKey: cacheKey, now: now)
 
         guard let window else {
-            return cached ?? UsageMetric(used: 0, total: 100, unit: .percent, resetTime: nil)
+            return (cached ?? UsageMetric(used: 0, total: 0, unit: .percent, resetTime: nil), cached != nil)
         }
 
         let incoming = UsageMetric(
@@ -258,11 +274,11 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
         )
 
         if shouldPreferCachedMetric(cached, over: incoming, now: now) {
-            return cached!
+            return (cached!, true)
         }
 
         saveMetricCache(incoming, forKey: cacheKey)
-        return incoming
+        return (incoming, false)
     }
 
     private func validCachedMetric(forKey key: String, now: Date) -> UsageMetric? {
@@ -376,6 +392,7 @@ final class ClaudeUsageProvider: UsageProviderProtocol, @unchecked Sendable {
               let creds = try? JSONDecoder().decode(ClaudeOAuthCredentials.self, from: data) else {
             return nil
         }
+        guard !creds.claudeAiOauth.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return creds.claudeAiOauth
     }
 

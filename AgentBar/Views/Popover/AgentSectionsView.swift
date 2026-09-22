@@ -44,16 +44,18 @@ struct AgentSectionsView: View {
     static func hasContent(
         attentionSessions: Int,
         workingSessions: Int,
-        outstandingPermissions: Int
+        outstandingPermissions: Int,
+        openSessions: Int = 0
     ) -> Bool {
-        attentionSessions > 0 || workingSessions > 0 || outstandingPermissions > 0
+        attentionSessions > 0 || workingSessions > 0 || outstandingPermissions > 0 || openSessions > 0
     }
 
     private var hasContent: Bool {
         Self.hasContent(
             attentionSessions: sessionStore.attentionSessions.count,
             workingSessions: sessionStore.workingSessions.count,
-            outstandingPermissions: permissionStore.outstanding.count
+            outstandingPermissions: permissionStore.outstanding.count,
+            openSessions: sessionStore.openSessions.count
         )
     }
 
@@ -96,6 +98,13 @@ struct AgentSectionsView: View {
                     AgentSectionHeader(title: "Awaiting provider", systemImage: "hourglass")
                     ForEach(permissionStore.awaitingProvider) { request in
                         PermissionRequestCard(request: request, now: now) { _ in }
+                    }
+                }
+
+                if !sessionStore.openSessions.isEmpty {
+                    AgentSectionHeader(title: "Open sessions", systemImage: "terminal")
+                    ForEach(sessionStore.openSessions) { session in
+                        LiveAgentCard(session: session, now: now)
                     }
                 }
 
@@ -362,9 +371,11 @@ struct LiveAgentCard: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(session.harness.displayName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if (session.projectName ?? session.displayName) != session.harness.displayName {
+                        Text(session.harness.displayName)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
                 stateBadge
@@ -413,12 +424,12 @@ struct LiveAgentCard: View {
                         .frame(width: 12, height: 12)
                         .tint(theme.accent)
                 } else {
-                    Image(systemName: session.state.symbolName)
+                    Image(systemName: session.stateSymbolName)
                         .font(.system(size: 9))
                         .foregroundStyle(AgentStateStyle.color(for: session.state))
                         .frame(width: 12)
                 }
-                Text(session.currentActivity ?? session.state.displayName)
+                Text(session.currentActivity ?? session.stateLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -451,7 +462,7 @@ struct LiveAgentCard: View {
     /// The state chip follows provider identity while an agent is progressing on
     /// its own, and the semantic attention colour the moment it is not.
     private var stateBadge: some View {
-        Label(session.state.displayName, systemImage: session.state.symbolName)
+        Label(session.stateLabel, systemImage: session.stateSymbolName)
             .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(theme.accent)
             .padding(.horizontal, 6)
@@ -460,14 +471,14 @@ struct LiveAgentCard: View {
     }
 
     private var tooltip: String {
-        var parts = [session.state.displayName, session.harnessModelLabel]
+        var parts = [session.stateLabel, session.harnessModelLabel]
         if let identifier = session.model?.identifier { parts.append("Model id: \(identifier)") }
         parts.append("Source: \(session.source.displayName)")
         return parts.joined(separator: "\n")
     }
 
     private var accessibilityLabel: String {
-        [session.displayName, session.state.displayName, session.harnessModelLabel, session.currentActivity]
+        [session.displayName, session.stateLabel, session.harnessModelLabel, session.currentActivity]
             .compactMap { $0 }
             .joined(separator: ", ")
     }
@@ -537,7 +548,7 @@ struct AgentSessionRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
-            Image(systemName: session.state.symbolName)
+            Image(systemName: session.stateSymbolName)
                 .font(.system(size: 10))
                 .foregroundStyle(AgentStateStyle.color(for: session.state))
                 .frame(width: 12)
@@ -595,7 +606,7 @@ struct AgentSessionRow: View {
     }
 
     private var tooltip: String {
-        var parts = [session.state.displayName, session.harnessModelLabel]
+        var parts = [session.stateLabel, session.harnessModelLabel]
         if let identifier = session.model?.identifier {
             parts.append("Model id: \(identifier)")
         }
@@ -607,7 +618,7 @@ struct AgentSessionRow: View {
     }
 
     private var accessibilityLabel: String {
-        var parts = [session.displayName, session.state.displayName, session.harnessModelLabel]
+        var parts = [session.displayName, session.stateLabel, session.harnessModelLabel]
         if let project = session.projectName {
             parts.append("project \(project)")
         }
@@ -624,7 +635,7 @@ struct RecentSessionRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: session.state.symbolName)
+            Image(systemName: session.stateSymbolName)
                 .font(.system(size: 9))
                 .foregroundStyle(AgentStateStyle.color(for: session.state))
                 .frame(width: 12)
@@ -648,7 +659,7 @@ struct RecentSessionRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(session.displayName), \(session.state.displayName), \(session.harnessModelLabel), \(relativeLabel)"
+            "\(session.displayName), \(session.stateLabel), \(session.harnessModelLabel), \(relativeLabel)"
         )
     }
 

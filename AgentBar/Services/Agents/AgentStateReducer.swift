@@ -3,6 +3,7 @@ import Foundation
 /// The whole observable world: sessions, outstanding requests, provider quota, and
 /// integration health. Deliberately separate from the legacy `UsageData` row model.
 struct AgentBarState: Hashable, Sendable {
+    var hermesOverview: HermesOverview?
     var sessions: [SessionID: AgentSession] = [:]
     var requests: [RequestID: PermissionRequest] = [:]
     var quota: [ProviderID: ProviderQuotaSnapshot] = [:]
@@ -304,6 +305,10 @@ struct AgentStateReducer: Sendable {
                 outcome: .resolvedElsewhere,
                 at: event.occurredAt
             )
+
+        case .hermesOverviewObserved(let overview):
+            state.hermesOverview = overview
+            return .applied
 
         case .quotaObserved(let snapshot):
             return applyQuotaObserved(snapshot)

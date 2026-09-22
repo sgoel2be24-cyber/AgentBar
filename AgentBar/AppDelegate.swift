@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var cursorObserver = CursorDesktopActivityObserver(
         coordinator: agentCoordinator
     )
+    private lazy var hermesObserver = HermesActivityObserver(coordinator: agentCoordinator)
     private lazy var buzzObserver = BuzzAgentObserver(coordinator: agentCoordinator)
     private lazy var antigravityObserver = AntigravityActivityObserver(
         coordinator: agentCoordinator
@@ -68,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if CursorObserverSettings.isEnabled() {
                 cursorObserver.start()
             }
+            if HermesObserverSettings.isEnabled() { hermesObserver.start() }
             if BuzzObserverSettings.isEnabled() {
                 buzzObserver.start()
             }
@@ -116,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         desktopActivityObserver.stop()
         cursorObserver.stop()
         buzzObserver.stop()
+        hermesObserver.stop()
         antigravityObserver.stop()
         agentCoordinator.stopMaintenance()
         codexHookServer.stop()
@@ -136,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             desktopActivityObserver,
             cursorObserver,
             buzzObserver,
+            hermesObserver,
             antigravityObserver
         ])
     }
@@ -157,6 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.syncCodexObserverState()
                 self?.syncCursorObserverState()
                 self?.syncBuzzObserverState()
+                self?.syncHermesObserverState()
                 self?.syncAntigravityObserverState()
             }
         }
@@ -178,6 +183,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             cursorObserver.stop()
         }
+    }
+
+    private func syncHermesObserverState() {
+        if HermesObserverSettings.isEnabled() { hermesObserver.start() }
+        else { hermesObserver.stop() }
     }
 
     private func syncBuzzObserverState() {

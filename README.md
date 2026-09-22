@@ -21,6 +21,8 @@ Developers often run several AI coding agents at once — Claude Code, Codex, Cu
 - Permission cards with Allow once / Deny for AgentBar-owned Codex and Claude hook sessions
 - Opt-in, fail-closed Accessibility actions for Codex Desktop Allow once / Deny
 - Usage & limits with source-backed percentages and windows; token totals only when the provider supplies them
+- Persistent Hermes desktop model and session token counts, plus live sessions verified against process and turn leases
+- Explicit Claude sign-in recovery and stale cached usage labels
 - Recently active sessions
 - Manual refresh that requests real provider/activity updates and reports partial failure honestly
 - Per-integration enablement, launch-at-login, notifications (status only), and a local usage-history view in Settings
@@ -36,7 +38,6 @@ See [docs/PROVIDERS.md](docs/PROVIDERS.md) for the full table. Summary:
 | Cursor | Content-blind local database | Cursor account usage API |
 | Antigravity | Content-blind local conversation store | Loopback status service (Gemini 5h / weekly) |
 | Buzz | Process-verified local registry | — |
-| Google Gemini CLI | — | Local CLI request logs |
 | Z.ai Coding Plan | — | Quota API (Keychain API key) |
 | OpenCode | Optional notify plugin | — |
 

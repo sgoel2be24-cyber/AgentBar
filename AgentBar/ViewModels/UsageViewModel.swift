@@ -15,6 +15,8 @@ final class UsageViewModel: ObservableObject {
     private let historyStore: UsageHistoryStoreProtocol
     private var refreshInterval: TimeInterval
     private let observesUserRefreshInterval: Bool
+    private var refreshTask: Task<[ManualRefreshOutcome], Never>?
+    private var refreshID: UUID?
     private var timerCancellable: AnyCancellable?
     private var limitsCancellable: AnyCancellable?
     init(
@@ -50,11 +52,13 @@ final class UsageViewModel: ObservableObject {
     }
 
     func stopMonitoring() {
+        cancelRefresh()
         timerCancellable?.cancel()
         timerCancellable = nil
     }
 
     func rebuildProviders() {
+        cancelRefresh()
         if observesUserRefreshInterval {
             refreshInterval = Self.resolvedRefreshInterval()
         }
@@ -74,10 +78,32 @@ final class UsageViewModel: ObservableObject {
             }
     }
 
+    private func cancelRefresh() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshID = nil
+        isLoading = false
+    }
+
     @discardableResult
     func fetchAllUsage() async -> [ManualRefreshOutcome] {
+        // Timer and manual refresh share a single request batch.
+        if let refreshTask { return await refreshTask.value }
+        let id = UUID()
+        refreshID = id
         isLoading = true
-        defer { isLoading = false }
+        let task = Task { await self.performFetch(id: id) }
+        refreshTask = task
+        let outcomes = await task.value
+        if refreshID == id {
+            refreshTask = nil
+            refreshID = nil
+            isLoading = false
+        }
+        return outcomes
+    }
+
+    private func performFetch(id: UUID) async -> [ManualRefreshOutcome] {
 
         let lastKnown = Dictionary(
             usageData.map { ($0.service, $0) },
@@ -93,13 +119,20 @@ final class UsageViewModel: ObservableObject {
                 let service = provider.serviceType
                 let previous = lastKnown[service]
                 group.addTask {
-                    guard await provider.isConfigured() else { return nil }
+                    guard await provider.isConfigured() else {
+                        guard service == .claude else { return nil }
+                        return ProviderFetchOutcome(
+                            service: service,
+                            data: Self.unavailableUsageData(for: service),
+                            succeeded: false
+                        )
+                    }
                     do {
                         let usage = try await provider.fetchUsage()
                         return ProviderFetchOutcome(
                             service: service,
                             data: usage,
-                            succeeded: true
+                            succeeded: !usage.isStale
                         )
                     } catch {
                         // Keep the last known values visible and clearly stale
@@ -109,7 +142,7 @@ final class UsageViewModel: ObservableObject {
                         // fresh, source-backed 0% reading.
                         return ProviderFetchOutcome(
                             service: service,
-                            data: previous ?? Self.unavailableUsageData(for: service),
+                            data: previous?.markedStale() ?? Self.unavailableUsageData(for: service),
                             succeeded: false
                         )
                     }
@@ -136,8 +169,16 @@ final class UsageViewModel: ObservableObject {
             Self.sortIndex(for: a.service) < Self.sortIndex(for: b.service)
         }
 
+        // A settings change or stop invalidates this batch even if a provider
+        // ignores cancellation and returns a late response.
+        guard !Task.isCancelled, refreshID == id else { return [] }
+
         usageData = results
-        if results.isEmpty {
+        if let credentialMessage = Self.credentialStatusMessage(
+            claudeEnabled: providers.contains { $0.serviceType == .claude }
+        ) {
+            lastError = credentialMessage
+        } else if results.isEmpty {
             lastError = "No data available"
         } else if successfulResults.isEmpty {
             lastError = "Usage could not be refreshed"
@@ -159,10 +200,7 @@ final class UsageViewModel: ObservableObject {
     /// A non-blocking note about a credential that has gone stale, or `nil`
     /// when nothing needs saying. Injectable so tests never touch the Keychain.
     ///
-    /// Only an **expired** Claude sign-in is worth a footer warning, and only
-    /// when Claude usage is enabled. A missing credential is normal when the
-    /// user has not installed Claude Code; it must not paint the status item
-    /// as an error while other providers are healthy.
+    /// Enabled Claude usage keeps a visible recovery message for missing or expired sign-in.
     nonisolated(unsafe) static var credentialStatusProvider: @Sendable () -> String? = {
         ClaudeUsageProvider.credentialExpiry().statusMessage
     }
@@ -172,9 +210,6 @@ final class UsageViewModel: ObservableObject {
     ) -> String? {
         guard claudeEnabled else { return nil }
         let message = credentialStatusProvider()
-        if message == ClaudeCredentialState.missing.statusMessage {
-            return nil
-        }
         return message
     }
 
@@ -209,8 +244,7 @@ final class UsageViewModel: ObservableObject {
 
     // MARK: - Provider Factory
 
-    private static func buildProviders() -> [any UsageProviderProtocol] {
-        let defaults = UserDefaults.standard
+    static func buildProviders(defaults: UserDefaults = .standard) -> [any UsageProviderProtocol] {
         var providers: [any UsageProviderProtocol] = []
 
         if isEnabled("claudeEnabled", in: defaults) {
@@ -224,13 +258,6 @@ final class UsageViewModel: ObservableObject {
                 weeklyTokenLimit: codexLimits.weekly
             ))
         }
-
-        if isEnabled("geminiEnabled", in: defaults) {
-            providers.append(GeminiUsageProvider(
-                dailyRequestLimit: geminiDailyLimit(in: defaults)
-            ))
-        }
-
 
         if isEnabled("cursorEnabled", in: defaults) {
             providers.append(CursorUsageProvider(
@@ -263,10 +290,6 @@ final class UsageViewModel: ObservableObject {
         return (plan.fiveHourTokenLimit, plan.weeklyTokenLimit)
     }
 
-    private static func geminiDailyLimit(in defaults: UserDefaults) -> Double {
-        defaults.double(forKey: "geminiDailyLimit").nonZero ?? 1_000
-    }
-
     private static func cursorMonthlyLimit(in defaults: UserDefaults) -> Double {
         let plan = CursorPlan.resolveAndMigrateStoredPlan(in: defaults)
         if plan == .custom {
@@ -289,7 +312,8 @@ extension UsageViewModel: ManualRefreshSource {
     /// their last known values and are reported as failures, so the footer can
     /// say so instead of quietly presenting stale numbers as fresh.
     func performManualRefresh() async -> [ManualRefreshOutcome] {
-        await fetchAllUsage()
+        ClaudeUsageProvider.resetTokenCache()
+        return await fetchAllUsage()
     }
 }
 

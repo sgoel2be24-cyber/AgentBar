@@ -5,6 +5,59 @@ import Security
 @MainActor
 final class UsageViewModelTests: XCTestCase {
 
+    func testGeminiIsExcludedEvenWithPreviouslyEnabledPreference() {
+        let name = "AgentBarTests.GeminiRemoval.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: "geminiEnabled")
+        XCTAssertFalse(UsageViewModel.buildProviders(defaults: defaults).contains { $0.serviceType == .gemini })
+    }
+
+    func testOverlappingRefreshesShareOneProviderRequest() async {
+        let provider = ControlledUsageProvider()
+        let vm = UsageViewModel(providers: [provider])
+        let first = Task { await vm.fetchAllUsage() }
+        await provider.waitUntilStarted()
+        let second = Task { await vm.fetchAllUsage() }
+        await Task.yield()
+        await provider.finish()
+        _ = await first.value
+        _ = await second.value
+        let count = await provider.fetchCount
+        XCTAssertEqual(count, 1)
+        XCTAssertFalse(vm.isLoading)
+        XCTAssertEqual(vm.usageData.count, 1)
+    }
+
+    func testStoppedRefreshCannotPublishLateProviderResponse() async {
+        let provider = ControlledUsageProvider()
+        let history = HistoryRecordingStoreSpy()
+        let vm = UsageViewModel(providers: [provider], historyStore: history)
+        let pending = Task { await vm.fetchAllUsage() }
+        await provider.waitUntilStarted()
+        vm.stopMonitoring()
+        await provider.finish()
+        let outcomes = await pending.value
+        XCTAssertTrue(outcomes.isEmpty)
+        XCTAssertTrue(vm.usageData.isEmpty)
+        XCTAssertFalse(vm.isLoading)
+        let recorded = await history.recordedSnapshots()
+        XCTAssertTrue(recorded.isEmpty)
+    }
+
+    func testMissingClaudeRemainsVisibleWithRecoveryInstruction() async {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { ClaudeCredentialState.missing.statusMessage }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+        let provider = ClaudeUsageProvider(credentialProvider: { nil })
+        let vm = UsageViewModel(providers: [provider])
+        let outcomes = await vm.fetchAllUsage()
+        XCTAssertEqual(vm.usageData.count, 1)
+        XCTAssertEqual(vm.usageData.first?.isAvailable, false)
+        XCTAssertEqual(outcomes.first?.succeeded, false)
+        XCTAssertEqual(vm.lastError, ClaudeCredentialState.missing.statusMessage)
+    }
+
     func testFetchAllUsageWithMultipleProviders() async {
         let mockClaude = MockUsageProvider(
             serviceType: .claude,
@@ -46,6 +99,9 @@ final class UsageViewModelTests: XCTestCase {
     }
 
     func testAllFailuresStillShowBars() async {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { nil }
+        defer { UsageViewModel.credentialStatusProvider = previous }
         let failProvider = MockUsageProvider(
             serviceType: .claude,
             result: .failure(APIError.noData)
@@ -968,5 +1024,32 @@ private actor HistoryRecordingStoreSpy: UsageHistoryStoreProtocol {
 
     func recordedSnapshots() async -> [[UsageData]] {
         snapshots
+    }
+}
+
+/// A provider that deliberately ignores cancellation so stale-result protection
+/// is tested independently of URLSession's cooperative cancellation behavior.
+private actor ControlledUsageProvider: UsageProviderProtocol {
+    nonisolated let serviceType: ServiceType = .codex
+    private(set) var fetchCount = 0
+    private var response: CheckedContinuation<UsageData, Never>?
+    private var startedWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func isConfigured() async -> Bool { true }
+    func fetchUsage() async throws -> UsageData {
+        fetchCount += 1
+        return await withCheckedContinuation { continuation in
+            response = continuation
+            for waiter in startedWaiters { waiter.resume() }
+            startedWaiters.removeAll()
+        }
+    }
+    func waitUntilStarted() async {
+        if response != nil { return }
+        await withCheckedContinuation { startedWaiters.append($0) }
+    }
+    func finish() {
+        response?.resume(returning: .mock(service: .codex))
+        response = nil
     }
 }

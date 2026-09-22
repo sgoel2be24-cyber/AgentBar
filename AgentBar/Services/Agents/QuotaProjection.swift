@@ -108,17 +108,17 @@ enum QuotaProjection {
         integration: IntegrationID = .legacyUsageProviders,
         confidence: DataConfidence? = nil
     ) -> ProviderQuotaSnapshot {
-        let resolvedConfidence = confidence ?? (usage.isAvailable ? .estimated : .unavailable)
+        let resolvedConfidence = confidence ?? (usage.isAvailable ? (usage.isStale ? .stale : .estimated) : .unavailable)
         let service = usage.service
 
         let bucket = QuotaBucket(
             id: legacyBucketID,
             displayName: nil,
-            primary: window(
+            primary: usage.fiveHourUsage.total > 0 ? window(
                 from: usage.fiveHourUsage,
                 durationMinutes: durationMinutes(forLabel: service.fiveHourLabel),
                 service: service
-            ),
+            ) : nil,
             secondary: usage.weeklyUsage.map {
                 window(
                     from: $0,
@@ -161,7 +161,8 @@ enum QuotaProjection {
             weeklyUsage: bucket.secondary.map(metric(from:)),
             lastUpdated: snapshot.observedAt,
             isAvailable: snapshot.provenance.confidence != .unavailable,
-            planName: snapshot.plan
+            planName: snapshot.plan,
+            isStale: snapshot.provenance.confidence == .stale
         )
     }
 

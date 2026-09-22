@@ -322,10 +322,11 @@ private struct PopoverScrollContent: View {
 
     private var plan: PopoverContentPlan {
         PopoverContentPlan(
-            hasActivityContent: AgentSectionsView.hasContent(
+            hasActivityContent: sessionStore.hermesOverview != nil || AgentSectionsView.hasContent(
                 attentionSessions: sessionStore.attentionSessions.count,
                 workingSessions: sessionStore.workingSessions.count,
-                outstandingPermissions: permissionStore.outstanding.count
+                outstandingPermissions: permissionStore.outstanding.count,
+                openSessions: sessionStore.openSessions.count
             ),
             hasUsageContent: UsageAndLimitsSection.hasContent(
                 legacyRows: UsageAndLimitsSection.legacyRows(
@@ -351,6 +352,34 @@ private struct PopoverScrollContent: View {
             quotaStore: quotaStore,
             approvalCoordinator: approvalCoordinator
         )
+        if let hermes = sessionStore.hermesOverview {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Hermes").font(.headline)
+                    Spacer()
+                    Text(hermes.desktopRunning ? "Desktop open" : "Desktop closed")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let latest = hermes.latest {
+                    Text(latest.modelName.isEmpty ? "Model unavailable" : latest.modelName)
+                        .font(.subheadline).lineLimit(2)
+                    Text(latest.usageSummary).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text(hermes.isStale ? "Saved session · refresh unavailable" : "Latest desktop session")
+                        Spacer()
+                        Text(latest.updatedAt, style: .relative)
+                    }.font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    Text(hermes.isStale ? "Session details temporarily unavailable" : "Start a chat in Hermes to see its model and token usage")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 10).fill(.regularMaterial)
+            )
+            .accessibilityElement(children: .combine)
+        }
         // 2. Usage & limits — no divider above it; with no active-agent content
         //    it is already the first thing in the popover.
         UsageAndLimitsSection(
@@ -469,7 +498,8 @@ struct UsageAndLimitsSection: View {
         if let peak = [exactPeak, legacyPeak].compactMap({ $0 }).max() {
             return "peak \(Int(peak.rounded()))%"
         }
-        return "\(quotaStore.chips.count + rows.count) providers"
+        let count = Set(quotaStore.chips.map(\.provider) + rows.map { ProviderID($0.service) }).count
+        return "\(count) \(count == 1 ? "provider" : "providers")"
     }
 }
 
@@ -643,6 +673,12 @@ struct ServiceDetailRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if data.isStale {
+                    Text("Stale")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .help("Last known usage; the latest refresh did not return current values.")
+                }
                 Spacer()
                 if data.isAvailable {
                     MiniBarView(data: data)
@@ -655,11 +691,17 @@ struct ServiceDetailRow: View {
             }
 
             if data.isAvailable {
-                MetricRow(
-                    label: data.service.fiveHourLabel,
-                    metric: data.fiveHourUsage,
-                    service: data.service
-                )
+                if data.fiveHourUsage.total > 0 {
+                    MetricRow(
+                        label: data.service.fiveHourLabel,
+                        metric: data.fiveHourUsage,
+                        service: data.service
+                    )
+                } else {
+                    Text("\(data.service.fiveHourLabel) usage unavailable")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let weekly = data.weeklyUsage {
                     MetricRow(
                         label: data.service.weeklyLabel,
@@ -693,7 +735,7 @@ struct UsageAmountSlotView: View {
             .accessibilityLabel(Self.accessibilityLabel(for: slot))
     }
 
-    static func accessibilityLabel(for slot: UsageAmountSlot) -> String {
+    nonisolated static func accessibilityLabel(for slot: UsageAmountSlot) -> String {
         switch slot {
         case .pair(let text, let isEstimated):
             return isEstimated ? "estimated \(text)" : text

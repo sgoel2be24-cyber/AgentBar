@@ -25,6 +25,34 @@ final class ClaudeUsageProviderTests: XCTestCase {
         return defaults
     }
 
+    func testEmptyCredentialIsRejected() async {
+        XCTAssertNil(ClaudeUsageProvider.parseAccessToken(from: #"{"claudeAiOauth":{"accessToken":""}}"#))
+        XCTAssertNil(ClaudeUsageProvider.parseAccessToken(from: #"{"claudeAiOauth":{"accessToken":"   "}}"#))
+        let provider = ClaudeUsageProvider(credentialProvider: { " " }, defaults: makeDefaultsSuite())
+        let configured = await provider.isConfigured()
+        XCTAssertFalse(configured)
+        do { _ = try await provider.fetchUsage(); XCTFail("Blank credentials must fail") } catch {}
+    }
+
+    func testCachedFailurePreservesObservationTimeAndStaleProvenance() async throws {
+        let defaults = makeDefaultsSuite()
+        let observed = Date(timeIntervalSinceNow: -600)
+        defaults.set(observed.timeIntervalSince1970, forKey: "claudeUsageCache.observedAt")
+        defaults.set(42.0, forKey: "claudeUsageCache.sevenDay.used")
+        defaults.set(Date(timeIntervalSinceNow: 3600).timeIntervalSince1970, forKey: "claudeUsageCache.sevenDay.resetTime")
+        let provider = ClaudeUsageProvider(credentialProvider: { nil }, defaults: defaults)
+        let usage = try await provider.fetchUsage()
+        XCTAssertTrue(usage.isStale)
+        XCTAssertEqual(usage.lastUpdated.timeIntervalSince1970, observed.timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(QuotaProjection.snapshot(from: usage).provenance.confidence, .stale)
+    }
+
+    func testMalformedSuccessDoesNotBecomeFreshZeroUsage() async {
+        MockURLProtocol.stubResponse(data: Data("not-json".utf8), statusCode: 200)
+        let provider = ClaudeUsageProvider(session: MockURLProtocol.session(), credentialProvider: { "token" }, defaults: makeDefaultsSuite())
+        do { _ = try await provider.fetchUsage(); XCTFail("Malformed response must fail") } catch {}
+    }
+
     func testFetchesUsageFromAPI() async throws {
         let defaults = makeDefaultsSuite()
         let json = """
@@ -147,11 +175,10 @@ final class ClaudeUsageProviderTests: XCTestCase {
             defaults: defaults
         )
 
-        let usage = try await provider.fetchUsage()
-
-        XCTAssertEqual(usage.fiveHourUsage.used, 0)
-        XCTAssertEqual(usage.weeklyUsage?.used, 0)
-        XCTAssertNil(usage.fiveHourUsage.resetTime)
+        do {
+            _ = try await provider.fetchUsage()
+            XCTFail("Absent windows must not report a fresh zero")
+        } catch {}
     }
 
     func testUsesCachedValuesWhenWindowsTemporarilyMissing() async throws {
@@ -183,6 +210,8 @@ final class ClaudeUsageProviderTests: XCTestCase {
         MockURLProtocol.stubResponse(data: Data(missing.utf8), statusCode: 200)
         let second = try await provider.fetchUsage()
 
+        XCTAssertTrue(second.isStale)
+        XCTAssertEqual(second.lastUpdated.timeIntervalSince1970, first.lastUpdated.timeIntervalSince1970, accuracy: 0.001)
         XCTAssertEqual(second.fiveHourUsage.used, 21.0)
         XCTAssertEqual(second.weeklyUsage?.used, 44.0)
         XCTAssertNotNil(second.fiveHourUsage.resetTime)
@@ -235,9 +264,10 @@ final class ClaudeUsageProviderTests: XCTestCase {
             defaults: defaults
         )
 
-        let usage = try await provider.fetchUsage()
-        XCTAssertEqual(usage.fiveHourUsage.used, 0)
-        XCTAssertEqual(usage.weeklyUsage?.used, 0)
+        do {
+            _ = try await provider.fetchUsage()
+            XCTFail("Absent windows must not report a fresh zero")
+        } catch {}
     }
 
     func testPrefersNonExpiredCacheWhenAPIReturnsZeroWithoutReset() async throws {
@@ -284,7 +314,10 @@ final class ClaudeUsageProviderTests: XCTestCase {
             defaults: defaults
         )
 
-        _ = try await provider.fetchUsage()
+        do {
+            _ = try await provider.fetchUsage()
+            XCTFail("Missing windows must not report fresh zero usage")
+        } catch {}
         XCTAssertNil(defaults.object(forKey: "claudeUsageCache.fiveHour.used"))
     }
 

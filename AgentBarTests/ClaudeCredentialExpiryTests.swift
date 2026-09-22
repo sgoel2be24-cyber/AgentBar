@@ -178,12 +178,12 @@ final class ClaudeCredentialExpiryTests: XCTestCase {
     }
 
     @MainActor
-    func testFooterStaysQuietWhenTheCredentialIsMissing() {
+    func testFooterExplainsHowToRecoverMissingCredentials() {
         let previous = UsageViewModel.credentialStatusProvider
         UsageViewModel.credentialStatusProvider = { ClaudeCredentialState.missing.statusMessage }
         defer { UsageViewModel.credentialStatusProvider = previous }
 
-        XCTAssertNil(UsageViewModel.credentialStatusMessage())
+        XCTAssertEqual(UsageViewModel.credentialStatusMessage(claudeEnabled: true), ClaudeCredentialState.missing.statusMessage)
     }
 
     @MainActor
