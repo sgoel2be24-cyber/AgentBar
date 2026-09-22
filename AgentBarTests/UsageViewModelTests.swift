@@ -5,6 +5,19 @@ import Security
 @MainActor
 final class UsageViewModelTests: XCTestCase {
 
+    func testMissingClaudeRemainsVisibleWithRecoveryInstruction() async {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { ClaudeCredentialState.missing.statusMessage }
+        defer { UsageViewModel.credentialStatusProvider = previous }
+        let provider = ClaudeUsageProvider(credentialProvider: { nil })
+        let vm = UsageViewModel(providers: [provider])
+        let outcomes = await vm.fetchAllUsage()
+        XCTAssertEqual(vm.usageData.count, 1)
+        XCTAssertEqual(vm.usageData.first?.isAvailable, false)
+        XCTAssertEqual(outcomes.first?.succeeded, false)
+        XCTAssertEqual(vm.lastError, ClaudeCredentialState.missing.statusMessage)
+    }
+
     func testFetchAllUsageWithMultipleProviders() async {
         let mockClaude = MockUsageProvider(
             serviceType: .claude,
@@ -46,6 +59,9 @@ final class UsageViewModelTests: XCTestCase {
     }
 
     func testAllFailuresStillShowBars() async {
+        let previous = UsageViewModel.credentialStatusProvider
+        UsageViewModel.credentialStatusProvider = { nil }
+        defer { UsageViewModel.credentialStatusProvider = previous }
         let failProvider = MockUsageProvider(
             serviceType: .claude,
             result: .failure(APIError.noData)

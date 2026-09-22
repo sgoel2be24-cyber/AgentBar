@@ -23,6 +23,7 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
     static let cursor = ProviderID("cursor")
     static let opencode = ProviderID("opencode")
     static let zai = ProviderID("zai")
+    static let hermes = ProviderID("hermes")
     static let buzz = ProviderID("buzz")
     static let antigravity = ProviderID("antigravity")
 
@@ -34,6 +35,7 @@ struct ProviderID: RawRepresentable, Hashable, Sendable, Codable {
         .cursor: "Cursor",
         .opencode: "OpenCode",
         .zai: "Z.ai",
+        .hermes: "Hermes",
         .buzz: "Buzz",
         .antigravity: "Antigravity"
     ]
@@ -70,6 +72,7 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
     /// Cursor's in-editor agent/chat composer.
     static let cursorComposer = HarnessID("cursor-composer")
     /// One managed agent inside the Buzz desktop app.
+    static let hermes = HarnessID("hermes")
     static let buzzAgent = HarnessID("buzz-agent")
     /// Google's Antigravity IDE.
     static let antigravityIDE = HarnessID("antigravity-ide")
@@ -83,6 +86,7 @@ struct HarnessID: RawRepresentable, Hashable, Sendable, Codable {
         .geminiCLI: "Gemini CLI",
         .openCodeCLI: "OpenCode",
         .cursorComposer: "Cursor",
+        .hermes: "Hermes",
         .buzzAgent: "Buzz",
         .antigravityIDE: "Antigravity"
     ]
@@ -119,6 +123,7 @@ struct IntegrationID: RawRepresentable, Hashable, Sendable, Codable {
     /// metadata only.
     static let cursorLocalSession = IntegrationID("cursor.local-session")
     /// Buzz's local managed-agent registry and pid directory.
+    static let hermesLocalSessions = IntegrationID("hermes.local-sessions")
     static let buzzLocalAgents = IntegrationID("buzz.local-agents")
     /// Antigravity's local conversation databases, read content-blind.
     static let antigravityLocalSession = IntegrationID("antigravity.local-session")

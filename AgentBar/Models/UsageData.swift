@@ -8,6 +8,7 @@ struct UsageData: Identifiable, Sendable {
     let lastUpdated: Date
     let isAvailable: Bool
     let planName: String?
+    let isStale: Bool
 
     init(
         service: ServiceType,
@@ -15,7 +16,8 @@ struct UsageData: Identifiable, Sendable {
         weeklyUsage: UsageMetric?,
         lastUpdated: Date,
         isAvailable: Bool,
-        planName: String? = nil
+        planName: String? = nil,
+        isStale: Bool = false
     ) {
         self.service = service
         self.fiveHourUsage = fiveHourUsage
@@ -23,6 +25,12 @@ struct UsageData: Identifiable, Sendable {
         self.lastUpdated = lastUpdated
         self.isAvailable = isAvailable
         self.planName = planName
+        self.isStale = isStale
+    }
+
+    func markedStale() -> UsageData {
+        UsageData(service: service, fiveHourUsage: fiveHourUsage, weeklyUsage: weeklyUsage,
+                  lastUpdated: lastUpdated, isAvailable: isAvailable, planName: planName, isStale: true)
     }
 }
 

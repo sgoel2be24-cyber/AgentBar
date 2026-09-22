@@ -39,6 +39,7 @@ struct SettingsView: View {
     @AppStorage("cursorPlan") private var cursorPlan: String = CursorPlan.pro.rawValue
     @AppStorage("cursorMonthlyLimit") private var cursorMonthlyLimit: Double = 500
     @AppStorage(CursorObserverSettings.enabledKey) private var cursorSessionsEnabled = true
+    @AppStorage(HermesObserverSettings.enabledKey) private var hermesSessionsEnabled = true
     @AppStorage(BuzzObserverSettings.enabledKey) private var buzzAgentsEnabled = true
     @AppStorage(AntigravityObserverSettings.enabledKey) private var antigravitySessionsEnabled = true
 
@@ -168,7 +169,7 @@ struct SettingsView: View {
                     notifyLimitsChanged()
                 }
 
-                Text("Usage is fetched from Anthropic OAuth API using Claude Code credentials")
+                Text("Usage uses your Claude Code sign-in. If unavailable, run `claude auth login` in Terminal, then refresh AgentBar. Signing into the Claude desktop app alone may not provide this credential.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -344,6 +345,16 @@ Section("Cursor") {
             // Grouped so the Form stays within SwiftUI's 10-child
             // ViewBuilder limit as providers are added.
             Group {
+            Section("Hermes") {
+                Toggle("Show Hermes sessions", isOn: $hermesSessionsEnabled)
+                    .onChange(of: hermesSessionsEnabled) { _ in
+                        notifySessionObserverSettingsChanged()
+                    }
+                Text("Reads Hermes session leases and verifies their processes. Open sessions are shown without claiming that a turn is running. Conversations and credentials are never read.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Buzz") {
                 Toggle("Show Buzz agents", isOn: $buzzAgentsEnabled)
                     .onChange(of: buzzAgentsEnabled) { _ in

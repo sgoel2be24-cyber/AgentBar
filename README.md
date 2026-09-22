@@ -21,6 +21,8 @@ Developers often run several AI coding agents at once — Claude Code, Codex, Cu
 - Permission cards with Allow once / Deny for AgentBar-owned Codex and Claude hook sessions
 - Opt-in, fail-closed Accessibility actions for Codex Desktop Allow once / Deny
 - Usage & limits with source-backed percentages and windows; token totals only when the provider supplies them
+- Hermes open sessions, verified against live processes without guessing turn activity
+- Explicit Claude sign-in recovery and stale cached usage labels
 - Recently active sessions
 - Manual refresh that requests real provider/activity updates and reports partial failure honestly
 - Per-integration enablement, launch-at-login, notifications (status only), and a local usage-history view in Settings

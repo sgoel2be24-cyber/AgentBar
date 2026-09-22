@@ -230,6 +230,10 @@ struct AgentSession: Identifiable, Hashable, Sendable {
         self.source = source
     }
 
+    var stateLabel: String {
+        provider == .hermes && state == .inactive ? "Open" : state.displayName
+    }
+
     var isSubagent: Bool {
         parentID != nil
     }

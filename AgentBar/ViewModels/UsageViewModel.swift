@@ -93,13 +93,20 @@ final class UsageViewModel: ObservableObject {
                 let service = provider.serviceType
                 let previous = lastKnown[service]
                 group.addTask {
-                    guard await provider.isConfigured() else { return nil }
+                    guard await provider.isConfigured() else {
+                        guard service == .claude else { return nil }
+                        return ProviderFetchOutcome(
+                            service: service,
+                            data: Self.unavailableUsageData(for: service),
+                            succeeded: false
+                        )
+                    }
                     do {
                         let usage = try await provider.fetchUsage()
                         return ProviderFetchOutcome(
                             service: service,
                             data: usage,
-                            succeeded: true
+                            succeeded: !usage.isStale
                         )
                     } catch {
                         // Keep the last known values visible and clearly stale
@@ -109,7 +116,7 @@ final class UsageViewModel: ObservableObject {
                         // fresh, source-backed 0% reading.
                         return ProviderFetchOutcome(
                             service: service,
-                            data: previous ?? Self.unavailableUsageData(for: service),
+                            data: previous?.markedStale() ?? Self.unavailableUsageData(for: service),
                             succeeded: false
                         )
                     }
@@ -137,7 +144,11 @@ final class UsageViewModel: ObservableObject {
         }
 
         usageData = results
-        if results.isEmpty {
+        if let credentialMessage = Self.credentialStatusMessage(
+            claudeEnabled: providers.contains { $0.serviceType == .claude }
+        ) {
+            lastError = credentialMessage
+        } else if results.isEmpty {
             lastError = "No data available"
         } else if successfulResults.isEmpty {
             lastError = "Usage could not be refreshed"
@@ -159,10 +170,7 @@ final class UsageViewModel: ObservableObject {
     /// A non-blocking note about a credential that has gone stale, or `nil`
     /// when nothing needs saying. Injectable so tests never touch the Keychain.
     ///
-    /// Only an **expired** Claude sign-in is worth a footer warning, and only
-    /// when Claude usage is enabled. A missing credential is normal when the
-    /// user has not installed Claude Code; it must not paint the status item
-    /// as an error while other providers are healthy.
+    /// Enabled Claude usage keeps a visible recovery message for missing or expired sign-in.
     nonisolated(unsafe) static var credentialStatusProvider: @Sendable () -> String? = {
         ClaudeUsageProvider.credentialExpiry().statusMessage
     }
@@ -172,9 +180,6 @@ final class UsageViewModel: ObservableObject {
     ) -> String? {
         guard claudeEnabled else { return nil }
         let message = credentialStatusProvider()
-        if message == ClaudeCredentialState.missing.statusMessage {
-            return nil
-        }
         return message
     }
 
@@ -289,7 +294,8 @@ extension UsageViewModel: ManualRefreshSource {
     /// their last known values and are reported as failures, so the footer can
     /// say so instead of quietly presenting stale numbers as fresh.
     func performManualRefresh() async -> [ManualRefreshOutcome] {
-        await fetchAllUsage()
+        ClaudeUsageProvider.resetTokenCache()
+        return await fetchAllUsage()
     }
 }
 

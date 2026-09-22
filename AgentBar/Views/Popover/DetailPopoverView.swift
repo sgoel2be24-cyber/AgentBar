@@ -325,7 +325,8 @@ private struct PopoverScrollContent: View {
             hasActivityContent: AgentSectionsView.hasContent(
                 attentionSessions: sessionStore.attentionSessions.count,
                 workingSessions: sessionStore.workingSessions.count,
-                outstandingPermissions: permissionStore.outstanding.count
+                outstandingPermissions: permissionStore.outstanding.count,
+                openSessions: sessionStore.openSessions.count
             ),
             hasUsageContent: UsageAndLimitsSection.hasContent(
                 legacyRows: UsageAndLimitsSection.legacyRows(
@@ -643,6 +644,12 @@ struct ServiceDetailRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if data.isStale {
+                    Text("Stale")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .help("Last known usage; the latest refresh did not return current values.")
+                }
                 Spacer()
                 if data.isAvailable {
                     MiniBarView(data: data)
@@ -655,11 +662,17 @@ struct ServiceDetailRow: View {
             }
 
             if data.isAvailable {
-                MetricRow(
-                    label: data.service.fiveHourLabel,
-                    metric: data.fiveHourUsage,
-                    service: data.service
-                )
+                if data.fiveHourUsage.total > 0 {
+                    MetricRow(
+                        label: data.service.fiveHourLabel,
+                        metric: data.fiveHourUsage,
+                        service: data.service
+                    )
+                } else {
+                    Text("\(data.service.fiveHourLabel) usage unavailable")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let weekly = data.weeklyUsage {
                     MetricRow(
                         label: data.service.weeklyLabel,
