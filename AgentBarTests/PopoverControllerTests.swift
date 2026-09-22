@@ -5,13 +5,13 @@ import SwiftUI
 
 @MainActor
 final class PopoverControllerTests: XCTestCase {
-    override func setUp() async throws {
+    nonisolated override func setUp() async throws {
         try await super.setUp()
         // The controller is a singleton; start every case from a known state.
         await MainActor.run { PopoverController.shared.resetForTesting() }
     }
 
-    override func tearDown() async throws {
+    nonisolated override func tearDown() async throws {
         await MainActor.run { PopoverController.shared.resetForTesting() }
         try await super.tearDown()
     }
